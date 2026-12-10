@@ -7,6 +7,7 @@ from django.urls import include, path
 urlpatterns = [
     path('assignments/', include('assignments_module.urls')),
     path('student-records/', include('student_records.urls')),
+    path('my-study/', include('study_module.urls')),
     path('lessons/', lambda request: redirect('courses_module:course_list'), name='lessons'),
     path("admin/", admin.site.urls),
     path("ckeditor/", include("ckeditor_uploader.urls")),

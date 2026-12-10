@@ -6,6 +6,7 @@
 {% block breadcrumb %}نمای کلی امروز{% endblock %}
 
 {% block extra_css %}
+{% if study_summary %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'dashboard_module/fanous-dashboard.css' %}">
 <link rel="stylesheet" href="{% static 'dashboard_module/upcoming-events.css' %}">
 <link rel="stylesheet" href="{% static 'assignments/dashboard.css' %}">
@@ -285,6 +286,9 @@
 
   {% include "dashboard_module/_upcoming_events.html" %}
   {% include "dashboard_module/_active_assignments.html" %}
+  {% if study_summary %}
+    {% include "study_module/_dashboard.html" %}
+  {% endif %}
 
   {% if user.role == 'ADMIN' or user.is_superuser %}
   <section class="dash-section presence-glass-panel" id="live-presence" data-presence-url="{{ presence_api_url }}" data-aos="fade-up" aria-labelledby="presence-heading">

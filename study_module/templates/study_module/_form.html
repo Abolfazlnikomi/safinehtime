@@ -1,0 +1,14 @@
+<form method="post" class="study-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="study-form-fields">
+    {% for field in form %}
+      <div class="study-field{% if forloop.counter <= 2 %} study-field-wide{% endif %}">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+  </div>
+  <button type="submit" class="study-button"><i class="fa-solid {{ submit_icon|default:'fa-plus' }}" aria-hidden="true"></i> {{ submit_label|default:"ثبت جلسه" }}</button>
+</form>

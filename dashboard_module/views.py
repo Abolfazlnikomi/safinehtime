@@ -18,6 +18,7 @@ from plans_module.services import current_week_start, student_profile_for
 from counseling_module.models import StudentConsultantAssignment
 from counseling_module.services import manageable_students_for
 from assignments_module.services import dashboard_assignments
+from study_module.services import study_summary
 from .models import ModuleAvailability, UserPresence
 
 # ایمپورت مدل اخبار
@@ -53,6 +54,7 @@ def dash_view(request):
     )
 
     if request.user.role == UserRole.STUDENT:
+        context["study_summary"] = study_summary(request.user)
         context["my_course_enrollments"] = CourseEnrollment.objects.filter(
             student=request.user,
             course__approval_status=ApprovalStatus.APPROVED,

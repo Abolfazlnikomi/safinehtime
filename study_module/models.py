@@ -1,0 +1,25 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+
+class StudySession(models.Model):
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="study_sessions"
+    )
+    subject = models.CharField(max_length=80)
+    studied_on = models.DateField(default=timezone.localdate)
+    duration_minutes = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(1440)]
+    )
+
+    class Meta:
+        ordering = ["-studied_on", "-pk"]
+        indexes = [models.Index(fields=["student", "-studied_on", "-id"], name="study_student_date_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__gte=1, duration_minutes__lte=1440),
+                name="study_valid_duration",
+            ),
+        ]

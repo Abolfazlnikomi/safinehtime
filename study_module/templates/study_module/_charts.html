@@ -1,0 +1,44 @@
+<div class="study-chart-grid">
+  <figure class="study-chart-card">
+    <figcaption class="study-chart-heading">
+      <span class="study-icon study-icon-purple"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></span>
+      <div><strong>زمان مطالعهٔ درس‌ها</strong><small>مقایسهٔ مجموع زمان هر درس</small></div>
+    </figcaption>
+    {% if study_summary.rows %}
+      <div class="study-bars-scroll" tabindex="0" role="group" aria-label="نمودار ستونی زمان مطالعهٔ درس‌ها">
+        <ul class="study-bars" role="list">
+          {% for row in study_summary.rows %}
+            <li style="--subject-color:{{ row.color }};--bar-height:{{ row.height }}">
+              <div class="study-bar-track"><div class="study-bar"></div></div>
+              <strong>{{ row.subject }}</strong>
+              <small>{{ row.duration }}</small>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="study-bars-placeholder" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="study-chart-note">در این بازه جلسه‌ای ثبت نشده.</p>
+    {% endif %}
+  </figure>
+  <figure class="study-chart-card">
+    <figcaption class="study-chart-heading">
+      <span class="study-icon study-icon-mint"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></span>
+      <div><strong>سهم هر درس</strong><small>تقسیم زمان بین درس‌ها</small></div>
+    </figcaption>
+    <div class="study-donut-layout">
+      <div class="study-donut" {% if study_summary.rows %}style="--segments:{{ study_summary.segments }}"{% endif %} aria-hidden="true">
+        <span><small>کل مطالعه</small><strong>{{ study_summary.total }}</strong></span>
+      </div>
+      {% if study_summary.rows %}
+        <ul class="study-legend" role="list" tabindex="0" aria-label="درصد زمان مطالعه به تفکیک درس">
+          {% for row in study_summary.rows %}
+            <li><span class="study-dot" style="--subject-color:{{ row.color }}" aria-hidden="true"></span><span class="study-legend-name">{{ row.subject }}</span><strong>{{ row.share }}٪</strong></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="study-chart-note">بعد از ثبت جلسه، سهم هر درس اینجا دیده می‌شود.</p>
+      {% endif %}
+    </div>
+  </figure>
+</div>

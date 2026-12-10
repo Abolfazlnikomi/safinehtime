@@ -1,0 +1,129 @@
+from datetime import timedelta
+
+import jdatetime
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from auth_module.models import UserRole
+
+from .models import StudySession
+
+
+class StudySessionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        users = get_user_model().objects
+        cls.student = users.create_user(username="study-student", role=UserRole.STUDENT)
+        cls.other = users.create_user(username="other-study-student", role=UserRole.STUDENT)
+        cls.consultant = users.create_user(username="study-consultant", role=UserRole.CONSULTANT)
+
+    def setUp(self):
+        self.client.force_login(self.student)
+        self.index_url = reverse("study_module:index")
+        self.today = timezone.localdate()
+
+    def payload(self, **extra):
+        return {
+            "subject": "ریاضی",
+            "studied_on": jdatetime.date.fromgregorian(date=self.today).strftime("%Y/%m/%d"),
+            "hours": "۱",
+            "minutes": "۲۵",
+            **extra,
+        }
+
+    def save_session(self, subject, minutes, **fields):
+        return StudySession.objects.create(
+            student=fields.pop("student", self.student),
+            subject=subject,
+            duration_minutes=minutes,
+            studied_on=fields.pop("studied_on", self.today),
+        )
+
+    def test_create_session_and_display_both_charts(self):
+        self.assertRedirects(
+            self.client.post(self.index_url, self.payload(subject="  رياضی   پایه ")),
+            self.index_url,
+        )
+        session = StudySession.objects.get(student=self.student)
+        self.assertEqual(session.subject, "ریاضی پایه")
+        self.assertEqual(session.duration_minutes, 85)
+        self.assertEqual(session.studied_on, self.today)
+        self.save_session("ریاضی پایه", 35)
+        self.save_session("شیمی", 40)
+        for url in (self.index_url, reverse("dashboard")):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                summary = response.context["study_summary"]
+                self.assertEqual(summary["total"], "۲ ساعت و ۴۰ دقیقه")
+                self.assertEqual(summary["subject_count"], "۲")
+                self.assertEqual(summary["session_count"], "۳")
+                self.assertEqual([row["share"] for row in summary["rows"]], ["۷۵", "۲۵"])
+                self.assertContains(response, "study-bar-track")
+                self.assertContains(response, "study-donut")
+                self.assertContains(response, "study_module/study.css")
+
+    def test_invalid_duration_and_future_date_are_not_saved(self):
+        tomorrow = jdatetime.date.fromgregorian(date=self.today + timedelta(days=1)).strftime("%Y/%m/%d")
+        for values in (
+            {"hours": "", "minutes": ""},
+            {"hours": "0", "minutes": "-1"},
+            {"minutes": "۶۰"},
+            {"hours": "24", "minutes": "1"},
+            {"studied_on": tomorrow},
+            {"studied_on": "123"},
+        ):
+            with self.subTest(values=values):
+                response = self.client.post(self.index_url, self.payload(**values))
+                self.assertTrue(response.context["form"].errors)
+        self.assertFalse(StudySession.objects.exists())
+
+    def test_period_limits_and_history_are_private(self):
+        self.save_session("لبه بازه", 70, studied_on=self.today - timedelta(days=6))
+        self.save_session("ادبیات", 30, studied_on=self.today - timedelta(days=7))
+        self.save_session("جغرافیا", 20, studied_on=self.today - timedelta(days=40))
+        self.save_session("درس خصوصی", 60, student=self.other)
+        for period, total in (
+            ("bad", "۱ ساعت و ۱۰ دقیقه"), ("7", "۱ ساعت و ۱۰ دقیقه"),
+            ("30", "۱ ساعت و ۴۰ دقیقه"), ("all", "۲ ساعت"),
+        ):
+            with self.subTest(period=period):
+                response = self.client.get(self.index_url, {"period": period})
+                self.assertEqual(response.context["study_summary"]["total"], total)
+                self.assertEqual(response.context["history"].paginator.count, 3)
+                self.assertNotContains(response, "درس خصوصی")
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertNotContains(dashboard, "درس خصوصی")
+        self.assertContains(dashboard, 'id="dashboard-study"')
+
+    def test_edit_and_confirm_delete_own_session(self):
+        session = self.save_session("ریاضی", 85)
+        edit_url = reverse("study_module:edit", args=[session.pk])
+        delete_url = reverse("study_module:delete", args=[session.pk])
+        self.assertEqual(self.client.get(edit_url).context["form"].initial["minutes"], 25)
+        self.assertRedirects(self.client.post(edit_url, self.payload(subject="شیمی")), self.index_url)
+        session.refresh_from_db()
+        self.assertEqual(session.subject, "شیمی")
+        self.assertContains(self.client.get(delete_url), "این جلسه برای همیشه حذف می‌شود")
+        self.assertTrue(StudySession.objects.filter(pk=session.pk).exists())
+        self.assertRedirects(self.client.post(delete_url), self.index_url)
+        self.assertFalse(StudySession.objects.filter(pk=session.pk).exists())
+
+    def test_cannot_edit_or_delete_another_students_session(self):
+        session = self.save_session("ریاضی", 85, student=self.other)
+        for action in ("edit", "delete"):
+            url = reverse(f"study_module:{action}", args=[session.pk])
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url, self.payload()).status_code, 404)
+        self.assertTrue(StudySession.objects.filter(pk=session.pk).exists())
+
+    def test_requires_student_account(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.index_url).status_code, 302)
+        self.client.force_login(self.consultant)
+        self.assertEqual(self.client.get(self.index_url).status_code, 403)
+        self.assertEqual(self.client.post(self.index_url, self.payload()).status_code, 403)
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertNotContains(dashboard, 'id="dashboard-study"')
+        self.assertNotContains(dashboard, f'href="{self.index_url}"')

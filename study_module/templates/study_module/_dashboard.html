@@ -1,0 +1,13 @@
+<section id="dashboard-study" class="study-ui study-widget" aria-labelledby="dashboard-study-heading">
+  <header class="study-banner study-banner-compact">
+    <div class="study-banner-copy">
+      <span class="study-kicker"><i class="fa-solid fa-bolt" aria-hidden="true"></i> گزارش شخصی · {{ study_summary.period }}</span>
+      <h2 id="dashboard-study-heading">مطالعه من</h2>
+      <p>{% if study_summary.rows %}{{ study_summary.total }} مطالعه در {{ study_summary.session_count }} جلسه{% else %}اولین جلسه‌ات رو ثبت کن تا نمودار مطالعه‌ات شکل بگیره.{% endif %}</p>
+    </div>
+    <a class="study-button study-button-light" href="{% url 'study_module:index' %}">
+      {% if study_summary.rows %}گزارش کامل و ثبت جلسه{% else %}ثبت اولین جلسه{% endif %} <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+    </a>
+  </header>
+  {% include "study_module/_charts.html" %}
+</section>

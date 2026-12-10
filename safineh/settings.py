@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "classroom_module",
     "student_records",
     "assignments_module",
+    "study_module",
 ]
 
 

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static shamsi %}
+{% block title %}{% if form %}ویرایش جلسه{% else %}حذف جلسه{% endif %} | مطالعه من{% endblock %}
+{% block page_title %}مطالعه من{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}">{% endblock %}
+
+{% block content %}
+<div class="study-ui">
+  <section class="study-card study-manage" aria-labelledby="study-manage-title">
+    <header class="study-section-heading">
+      <span class="study-icon study-icon-purple"><i class="fa-solid {% if form %}fa-pen-to-square{% else %}fa-trash-can{% endif %}" aria-hidden="true"></i></span>
+      <div>
+        <h1 id="study-manage-title">{% if form %}ویرایش جلسهٔ مطالعه{% else %}حذف جلسهٔ مطالعه{% endif %}</h1>
+        <p>{{ session.subject }} · {{ session.studied_on|shamsi:"%Y/%m/%d" }}</p>
+      </div>
+    </header>
+    {% if form %}
+      {% include "study_module/_form.html" with submit_label="ذخیرهٔ تغییرات" submit_icon="fa-check" %}
+    {% else %}
+      <p class="study-empty">این جلسه برای همیشه حذف می‌شود و زمان آن از نمودارها کم خواهد شد.</p>
+      <form method="post">
+        {% csrf_token %}
+        <button class="study-button study-button-danger" type="submit">حذف جلسه</button>
+      </form>
+    {% endif %}
+    <a class="study-return" href="{% url 'study_module:index' %}#study-history">بازگشت به تاریخچه <i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+  </section>
+</div>
+{% endblock %}
