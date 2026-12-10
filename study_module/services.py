@@ -1,5 +1,4 @@
 from datetime import timedelta
-from hashlib import blake2s
 
 from django.db.models import Count, Sum
 from django.utils import timezone
@@ -10,6 +9,10 @@ from .models import StudySession
 PERIODS = {"7": "۷ روز اخیر", "30": "۳۰ روز اخیر", "all": "همهٔ زمان‌ها"}
 DEFAULT_PERIOD = "7"
 PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+SUBJECT_PALETTE = (
+    "#7c3aed", "#f43f5e", "#2563eb", "#ea850c", "#0d9488",
+    "#c026d3", "#0891b2", "#84a91b", "#4f46e5", "#db571c",
+)
 
 
 def persian_number(value):
@@ -26,15 +29,15 @@ def duration_label(duration):
     return " و ".join(parts)
 
 
-def subject_color(subject):
-    digest = blake2s(subject.encode(), digest_size=3).digest()
-    hue = int.from_bytes(digest[:2], "big") % 360
-    saturation = 69 + digest[2] % 18
-    lightness = 43 + digest[2] % 12
-    return f"hsl({hue} {saturation}% {lightness}%)"
+def subject_colors(student):
+    subjects = StudySession.objects.filter(student=student).order_by("subject").values_list("subject", flat=True).distinct()
+    return {
+        subject: SUBJECT_PALETTE[index % len(SUBJECT_PALETTE)]
+        for index, subject in enumerate(subjects)
+    }
 
 
-def study_summary(student, period=DEFAULT_PERIOD):
+def study_summary(student, period=DEFAULT_PERIOD, *, colors=None):
     today = timezone.localdate()
     sessions = StudySession.objects.filter(student=student, studied_on__lte=today)
     if period != "all":
@@ -44,12 +47,14 @@ def study_summary(student, period=DEFAULT_PERIOD):
     rows = list(sessions.values("subject").annotate(
         minutes=Sum("duration_minutes"), sessions=Count("pk"),
     ).order_by("-minutes", "subject"))
+    if colors is None:
+        colors = subject_colors(student) if rows else {}
     total = sum(row["minutes"] for row in rows)
     subject_max = rows[0]["minutes"] if rows else 1
     position = 0
     segments = []
     for row in rows:
-        color = subject_color(row["subject"])
+        color = colors.get(row["subject"], SUBJECT_PALETTE[0])
         end = position + row["minutes"]
         segments.append(f"{color} {position / total:.6%} {end / total:.6%}")
         row.update(

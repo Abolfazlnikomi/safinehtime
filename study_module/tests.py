@@ -60,6 +60,8 @@ class StudySessionTests(TestCase):
                 self.assertEqual(summary["subject_count"], "۲")
                 self.assertEqual(summary["session_count"], "۳")
                 self.assertEqual([row["share"] for row in summary["rows"]], ["۷۵", "۲۵"])
+                self.assertEqual({row["color"] for row in summary["rows"]}, {"#7c3aed", "#f43f5e"})
+                self.assertIn("#7c3aed 0.000000% 75.000000%, #f43f5e 75.000000% 100.000000%", summary["segments"])
                 self.assertContains(response, "study-bar-track")
                 self.assertContains(response, "study-donut")
                 self.assertContains(response, "study_module/study.css")

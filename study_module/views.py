@@ -10,7 +10,7 @@ from auth_module.models import UserRole
 
 from .forms import StudySessionForm
 from .models import StudySession
-from .services import DEFAULT_PERIOD, PERIODS, duration_label, study_summary, subject_color
+from .services import DEFAULT_PERIOD, PERIODS, duration_label, study_summary, subject_colors
 
 
 def check_student(user):
@@ -37,13 +37,14 @@ def index(request):
     if period not in PERIODS:
         period = DEFAULT_PERIOD
     history = Paginator(StudySession.objects.filter(student=student), 10).get_page(request.GET.get("page"))
+    colors = subject_colors(student)
     for session in history:
         session.duration_label = duration_label(session.duration_minutes)
-        session.color = subject_color(session.subject)
+        session.color = colors.get(session.subject)
 
     return render(request, "study_module/index.html", {
         "form": form,
-        "study_summary": study_summary(student, period),
+        "study_summary": study_summary(student, period, colors=colors),
         "period": period,
         "periods": PERIODS,
         "history": history,
