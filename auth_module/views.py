@@ -1,17 +1,19 @@
 import hashlib
 import secrets
-from urllib.parse import parse_qs
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import HttpResponse
+from django.db.models.deletion import ProtectedError, RestrictedError
+from django.http import HttpResponse, QueryDict
 from django.core.paginator import Paginator
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from .forms import (
@@ -23,7 +25,8 @@ from .forms import (
 )
 from .decorators import staff_admin_required
 from .models import Student, UserRole
-from .user_management import build_user_template_xlsx, delete_users, import_users, shift_student_grade
+from .user_deletion import UserDeletionPlan
+from .user_management import build_user_template_xlsx, import_users, shift_student_grade
 from users_module.models import FieldOfStudy, Grade, Province, School
 
 
@@ -41,32 +44,32 @@ def _login_greeting():
     return "شب بخیر"
 
 
-def _filtered_users(request):
+def _filtered_users(filters):
     users = User.objects.all().order_by("-date_joined")
-    query = request.GET.get("q", "").strip()
+    query = filters.get("q", "").strip()
     if query:
         users = users.filter(Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(username__icontains=query))
-    if request.GET.get("role"):
-        users = users.filter(role=request.GET["role"])
-    if request.GET.get("status") == "active":
+    if filters.get("role"):
+        users = users.filter(role=filters["role"])
+    if filters.get("status") == "active":
         users = users.filter(is_active=True)
-    elif request.GET.get("status") == "inactive":
+    elif filters.get("status") == "inactive":
         users = users.filter(is_active=False)
-    if request.GET.get("province"):
-        users = users.filter(student_profiles__field__grade__school__province_id=request.GET["province"])
-    if request.GET.get("city"):
-        users = users.filter(student_profiles__field__grade__school_id=request.GET["city"])
-    if request.GET.get("grade"):
-        users = users.filter(student_profiles__field__grade_id=request.GET["grade"])
-    if request.GET.get("field"):
-        users = users.filter(student_profiles__field_id=request.GET["field"])
+    if filters.get("province"):
+        users = users.filter(student_profiles__field__grade__school__province_id=filters["province"])
+    if filters.get("city"):
+        users = users.filter(student_profiles__field__grade__school_id=filters["city"])
+    if filters.get("grade"):
+        users = users.filter(student_profiles__field__grade_id=filters["grade"])
+    if filters.get("field"):
+        users = users.filter(student_profiles__field_id=filters["field"])
     return users.distinct()
 
 
 @staff_admin_required
 def user_management(request):
     import_results = request.session.pop("user_import_results", None)
-    users = _filtered_users(request).select_related().prefetch_related("student_profiles__field__grade__school__province")
+    users = _filtered_users(request.GET).select_related().prefetch_related("student_profiles__field__grade__school__province")
     paginator = Paginator(users, 24)
     page = paginator.get_page(request.GET.get("page"))
     return render(request, "auth_module/user_management.html", {
@@ -109,6 +112,65 @@ def user_template(request):
     return response
 
 
+def _bulk_users(actor_id, scope, filter_query, user_ids):
+    if scope == "filtered":
+        users = _filtered_users(QueryDict(filter_query))
+    else:
+        users = User.objects.filter(pk__in=user_ids)
+    return users.exclude(pk=actor_id).exclude(is_superuser=True)
+
+
+USER_DELETE_SALT = "auth_module.user_bulk_delete"
+
+
+def _confirm_user_deletion(request, selection):
+    token = request.POST.get("confirmation")
+    if token:
+        try:
+            pending = signing.loads(token, salt=USER_DELETE_SALT, max_age=900)
+        except signing.BadSignature:
+            messages.warning(request, "تأیید حذف معتبر نیست یا منقضی شده است. دوباره کاربران را انتخاب کنید.")
+            return redirect("auth_module:user-management")
+        if pending["actor_id"] != request.user.pk:
+            raise PermissionDenied
+        selection = pending["selection"]
+
+    scope, filter_query, user_ids = selection
+    back_url = reverse("auth_module:user-management")
+    if filter_query:
+        back_url += "?" + QueryDict(filter_query).urlencode()
+
+    try:
+        with transaction.atomic():
+            users = _bulk_users(request.user.pk, scope, filter_query, user_ids)
+            plan = UserDeletionPlan(users)
+            if not plan.users:
+                messages.warning(request, "هیچ حساب کاربری قابل حذفی در این انتخاب وجود نداشت.")
+                return redirect(back_url)
+            if token and pending["fingerprint"] == plan.fingerprint:
+                _, counts = plan.delete()
+                deleted = counts.get(User._meta.label, 0)
+            else:
+                deleted = 0
+    except (IntegrityError, ProtectedError, RestrictedError):
+        messages.error(request, "به دلیل وجود ارتباط محافظت‌شده، حذف انجام نشد. هیچ حسابی حذف نشد.")
+        return redirect(back_url)
+
+    if deleted:
+        messages.success(request, f"{deleted} حساب کاربری برای همیشه حذف شد.")
+        return redirect(back_url)
+
+    return render(request, "auth_module/user_delete_confirmation.html", {
+        "plan": plan,
+        "scope": scope,
+        "back_url": back_url,
+        "changed": bool(token),
+        "confirmation": signing.dumps({
+            "actor_id": request.user.pk, "selection": selection, "fingerprint": plan.fingerprint,
+        }, salt=USER_DELETE_SALT, compress=True),
+    })
+
+
 @staff_admin_required
 def user_bulk_action(request):
     if not (request.user.is_superuser or request.user.role == UserRole.ADMIN):
@@ -116,33 +178,17 @@ def user_bulk_action(request):
     if request.method != "POST":
         return redirect("auth_module:user-management")
     action = request.POST.get("action")
-    if request.POST.get("scope") == "filtered":
-        query = request.POST.get("filter_query", "")
-        mutable = request.GET.copy()
-        mutable.update({key: values[-1] for key, values in parse_qs(query).items()})
-        original = request.GET; request.GET = mutable
-        users = _filtered_users(request)
-        request.GET = original
-    else:
-        ids = [value for value in request.POST.getlist("user_ids") if value.isdigit()]
-        users = User.objects.filter(pk__in=ids)
-    users = users.exclude(pk=request.user.pk).exclude(is_superuser=True)
+    selection = (
+        request.POST.get("scope"),
+        request.POST.get("filter_query", ""),
+        [value for value in request.POST.getlist("user_ids") if value.isascii() and value.isdecimal()],
+    )
+    if action == "delete":
+        return _confirm_user_deletion(request, selection)
+    users = _bulk_users(request.user.pk, *selection)
     affected = 0
     if action in ("activate", "deactivate"):
         affected = users.update(is_active=action == "activate")
-    elif action == "delete":
-        deleted, skipped = delete_users(users)
-        if deleted:
-            messages.success(request, f"{deleted} حساب کاربری برای همیشه حذف شد.")
-        if skipped:
-            messages.warning(
-                request,
-                f"{skipped} حساب کاربری به دلیل داشتن سوابق محافظت‌شده حذف نشد. "
-                "برای بستن دسترسی این کاربران بدون حذف سوابق، از «غیرفعال‌سازی» استفاده کنید.",
-            )
-        if not deleted and not skipped:
-            messages.warning(request, "هیچ حساب کاربری قابل حذفی در این انتخاب وجود نداشت.")
-        return redirect("auth_module:user-management")
     elif action in ("grade_up", "grade_down"):
         students = Student.objects.filter(user__in=users).select_related("field__grade__school")
         direction = 1 if action == "grade_up" else -1

@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models.deletion import CASCADE, PROTECT
 from django.utils import timezone
 
 
@@ -15,6 +16,12 @@ def private_storage():
 
 def attachment_path(instance, filename):
     return f'{uuid4().hex}{Path(filename).suffix.lower()[:20]}'
+
+
+def protect_unless_confirmed_user_deletion(collector, field, sub_objs, using):
+    """Preserve these records outside the explicit user-deletion flow."""
+    on_delete = CASCADE if getattr(collector, "include_protected_user_history", False) else PROTECT
+    on_delete(collector, field, sub_objs, using)
 
 
 class Assignment(models.Model):
@@ -27,7 +34,7 @@ class Assignment(models.Model):
     description = models.TextField('راهنمای انجام تکلیف')
     attachment = models.FileField('فایل تکلیف', storage=private_storage, upload_to=attachment_path)
     original_filename = models.CharField(max_length=255)
-    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_assignments')
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=protect_unless_confirmed_user_deletion, related_name='created_assignments')
     students = models.ManyToManyField('auth_module.Student', related_name='assignments', verbose_name='دانش‌آموزان دریافت‌کننده')
     deadline = models.DateTimeField('مهلت ارسال')
     max_score = models.DecimalField('نمره کل', max_digits=7, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
@@ -52,7 +59,7 @@ class Assignment(models.Model):
 
 class Submission(models.Model):
     assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
-    student = models.ForeignKey('auth_module.Student', on_delete=models.PROTECT, related_name='assignment_submissions')
+    student = models.ForeignKey('auth_module.Student', on_delete=protect_unless_confirmed_user_deletion, related_name='assignment_submissions')
     attachment = models.FileField('فایل پاسخ', storage=private_storage, upload_to=attachment_path)
     original_filename = models.CharField(max_length=255)
     note = models.TextField('توضیح پاسخ', blank=True)

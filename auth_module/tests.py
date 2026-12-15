@@ -1,6 +1,6 @@
-from django.contrib.messages import get_messages
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
+from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
@@ -74,12 +74,20 @@ class UserBulkDeleteTests(TestCase):
         )
         self.client.force_login(self.admin)
 
+    def confirm(self, preview, **extra):
+        return self.client.post(reverse("auth_module:user-bulk"), {
+            "action": "delete", "confirmation": preview.context["confirmation"], **extra,
+        })
+
     def test_admin_can_delete_selected_user(self):
-        response = self.client.post(
+        preview = self.client.post(
             reverse("auth_module:user-bulk"),
             {"action": "delete", "scope": "selected", "user_ids": [self.target.pk]},
         )
 
+        self.assertContains(preview, "سابقه‌ای برای حذف وجود ندارد.")
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+        response = self.confirm(preview)
         self.assertRedirects(response, reverse("auth_module:user-management"))
         self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
 
@@ -113,24 +121,42 @@ class UserBulkDeleteTests(TestCase):
             original_filename="submission.txt", score=18,
         )
 
-    def test_delete_skips_student_with_submission_and_assignment_creator(self):
+    def test_preview_lists_protected_history_and_confirmation_deletes_it_once(self):
         submission = self.make_submission()
         protected_ids = [submission.student.user_id, submission.assignment.creator_id]
 
-        response = self.client.post(
+        preview = self.client.post(
             reverse("auth_module:user-bulk"),
             {"action": "delete", "scope": "selected", "user_ids": [*protected_ids, self.target.pk]},
         )
 
-        self.assertRedirects(response, reverse("auth_module:user-management"))
-        self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
+        self.assertTemplateUsed(preview, "auth_module/user_delete_confirmation.html")
+        self.assertContains(preview, "تکالیف ثبت‌شده")
+        self.assertContains(preview, "پاسخ‌ها و نمره‌های تکالیف")
+        self.assertIn(("پاسخ‌ها و نمره‌های تکالیف", 1), preview.context["plan"].history)
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
         self.assertEqual(User.objects.filter(pk__in=protected_ids, is_active=True).count(), 2)
         submission.refresh_from_db()
-        self.assertEqual(submission.score, 18)
-        notices = {notice.tags: str(notice) for notice in get_messages(response.wsgi_request)}
-        self.assertIn("1 حساب", notices["success"])
-        self.assertIn("2 حساب", notices["warning"])
-        self.assertIn("غیرفعال‌سازی", notices["warning"])
+        response = self.confirm(preview, user_ids=[self.superuser.pk])
+        self.assertRedirects(response, reverse("auth_module:user-management"))
+        self.assertFalse(User.objects.filter(pk__in=[*protected_ids, self.target.pk]).exists())
+        self.assertTrue(User.objects.filter(pk=self.superuser.pk).exists())
+        self.assertFalse(Submission.objects.filter(pk=submission.pk).exists())
+        self.assertFalse(Assignment.objects.filter(pk=submission.assignment_id).exists())
+
+    def test_creator_preview_warns_about_other_students_submissions(self):
+        submission = self.make_submission()
+        student_user_id = submission.student.user_id
+        creator = submission.assignment.creator
+        with self.assertRaises(ProtectedError):
+            creator.delete()
+        preview = self.client.post(reverse("auth_module:user-bulk"), {
+            "action": "delete", "user_ids": [creator.pk],
+        })
+        self.assertContains(preview, "حتی اگر دانش‌آموزان پاسخ‌دهنده در فهرست حذف نباشند.")
+        self.confirm(preview)
+        self.assertFalse(Submission.objects.filter(pk=submission.pk).exists())
+        self.assertTrue(User.objects.filter(pk=student_user_id).exists())
 
     def test_filtered_delete_with_student_profile_join_respects_scope(self):
         submission = self.make_submission()
@@ -139,19 +165,53 @@ class UserBulkDeleteTests(TestCase):
         other_profile = Student.objects.create(user=other_user, field=field)
         Student.objects.create(user=other_user, field=field)
 
-        response = self.client.post(
+        preview = self.client.post(
             reverse("auth_module:user-bulk"),
             {"action": "delete", "scope": "filtered", "filter_query": f"field={field.pk}"},
         )
 
-        self.assertRedirects(response, reverse("auth_module:user-management"))
+        self.assertEqual([user.pk for user in preview.context["plan"].users], [submission.student.user_id, other_user.pk])
+        response = self.confirm(preview, scope="filtered", filter_query="")
+        self.assertRedirects(response, reverse("auth_module:user-management") + f"?field={field.pk}")
         self.assertFalse(User.objects.filter(pk=other_user.pk).exists())
         self.assertFalse(Student.objects.filter(pk=other_profile.pk).exists())
         self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+        self.assertFalse(Submission.objects.filter(pk=submission.pk).exists())
+        self.assertTrue(Assignment.objects.filter(pk=submission.assignment_id).exists())
+
+    def test_new_history_requires_fresh_confirmation(self):
+        preview = self.client.post(reverse("auth_module:user-bulk"), {
+            "action": "delete", "user_ids": [self.target.pk],
+        })
+        submission = self.make_submission()
+        Assignment.objects.filter(pk=submission.assignment_id).update(creator=self.target)
+
+        renewed = self.confirm(preview)
+        self.assertContains(renewed, "سوابقشان از زمان پیش‌نمایش تغییر کرده‌اند")
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
         self.assertTrue(Submission.objects.filter(pk=submission.pk).exists())
-        notices = {notice.tags: str(notice) for notice in get_messages(response.wsgi_request)}
-        self.assertIn("1 حساب", notices["success"])
-        self.assertIn("1 حساب", notices["warning"])
+        self.confirm(renewed)
+        self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
+
+    def test_invalid_confirmation_cannot_delete(self):
+        response = self.client.post(reverse("auth_module:user-bulk"), {
+            "action": "delete", "user_ids": [self.target.pk], "confirmation": "invalid",
+        })
+        self.assertRedirects(response, reverse("auth_module:user-management"))
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+
+    def test_preview_distinguishes_unlinked_history_from_deleted_history(self):
+        submission = self.make_submission()
+        Assignment.objects.filter(pk=submission.assignment_id).update(reviewed_by=self.target)
+        preview = self.client.post(reverse("auth_module:user-bulk"), {
+            "action": "delete", "user_ids": [self.target.pk],
+        })
+
+        self.assertEqual(preview.context["plan"].history, [])
+        self.assertIn(("تکالیف ثبت‌شده", 1), preview.context["plan"].detached_history)
+        self.confirm(preview)
+        self.assertIsNone(Assignment.objects.get(pk=submission.assignment_id).reviewed_by_id)
+        self.assertTrue(Submission.objects.filter(pk=submission.pk).exists())
 
     def test_protected_student_can_be_deactivated_without_losing_submission(self):
         submission = self.make_submission()

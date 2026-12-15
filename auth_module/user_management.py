@@ -7,7 +7,6 @@ from xml.sax.saxutils import escape
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models.deletion import ProtectedError, RestrictedError
 
 from users_module.models import FieldOfStudy, Grade, Province, School
 from users_module.school_structure import grade_title, is_general_grade
@@ -29,27 +28,6 @@ HEADERS = {
     "نقش": "role", "نام کاربری": "username",
 }
 TEMPLATE_HEADERS = ["اسم", "فامیل", "استان", "مدرسه", "پایه", "رشته", "کد ملی", "رمز عبور", "نقش", "نام کاربری"]
-
-
-def delete_users(users):
-    """Return the number of deleted and protected user accounts."""
-    user_label = users.model._meta.label
-    try:
-        with transaction.atomic():
-            _, deleted_by_model = users.delete()
-    except (ProtectedError, RestrictedError):
-        user_ids = list(users.order_by().values_list("pk", flat=True))
-        deleted = skipped = 0
-        for user_id in user_ids:
-            try:
-                with transaction.atomic():
-                    _, deleted_by_model = users.filter(pk=user_id).delete()
-            except (ProtectedError, RestrictedError):
-                skipped += 1
-            else:
-                deleted += deleted_by_model.get(user_label, 0)
-        return deleted, skipped
-    return deleted_by_model.get(user_label, 0), 0
 
 
 def clean_text(value):

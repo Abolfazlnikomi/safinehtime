@@ -44,15 +44,4 @@
 </div>
 {% endblock %}
 {% block extra_js %}<script>document.addEventListener('DOMContentLoaded',()=>{const input=document.querySelector('[data-user-file]'),name=document.querySelector('[data-file-name]'),zone=document.querySelector('[data-drop-zone]');input?.addEventListener('change',()=>{if(input.files[0])name.textContent=input.files[0].name});['dragenter','dragover'].forEach(e=>zone?.addEventListener(e,x=>{x.preventDefault();zone.classList.add('border-indigo-500')}));['dragleave','drop'].forEach(e=>zone?.addEventListener(e,x=>{x.preventDefault();zone.classList.remove('border-indigo-500')}));zone?.addEventListener('drop',e=>{if(e.dataTransfer.files[0]){input.files=e.dataTransfer.files;name.textContent=input.files[0].name}});const all=document.querySelector('[data-select-all]');all?.addEventListener('change',()=>document.querySelectorAll('[data-user-check]').forEach(x=>x.checked=all.checked));});</script>
-<script>
-  document.getElementById('bulk-actions')?.addEventListener('submit', (event) => {
-    const form = event.currentTarget;
-    if (form.elements.namedItem('action').value !== 'delete') return;
-    const scope = form.elements.namedItem('scope').value === 'filtered'
-      ? 'همه نتایج فیلتر فعلی، حتی در صفحه‌های دیگر'
-      : 'کاربران انتخاب‌شده';
-    if (!window.confirm(`حذف دائمی برای «${scope}» انجام شود؟ این عملیات قابل بازگشت نیست. حساب‌های دارای سوابق محافظت‌شده حذف نمی‌شوند.`)) {
-      event.preventDefault();
-    }
-  });
-</script>{% endblock %}
+{% endblock %}
