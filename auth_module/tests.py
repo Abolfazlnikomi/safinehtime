@@ -1,13 +1,16 @@
-from unittest.mock import patch
-
+from django.contrib.messages import get_messages
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from django.utils import timezone
+
+from assignments_module.models import Assignment, Submission
+from users_module.models import FieldOfStudy, Grade, Province, School
 
 from .decorators import role_required
-from .models import User, UserRole
+from .models import Student, User, UserRole
 
 
 class RoleRequiredTests(TestCase):
@@ -72,14 +75,13 @@ class UserBulkDeleteTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_admin_can_delete_selected_user(self):
-        with patch("django.db.models.query.QuerySet.delete") as delete:
-            response = self.client.post(
-                reverse("auth_module:user-bulk"),
-                {"action": "delete", "scope": "selected", "user_ids": [self.target.pk]},
-            )
+        response = self.client.post(
+            reverse("auth_module:user-bulk"),
+            {"action": "delete", "scope": "selected", "user_ids": [self.target.pk]},
+        )
 
         self.assertRedirects(response, reverse("auth_module:user-management"))
-        delete.assert_called_once()
+        self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
 
     def test_admin_cannot_delete_self_or_superuser(self):
         self.client.post(
@@ -93,3 +95,84 @@ class UserBulkDeleteTests(TestCase):
 
         self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
         self.assertTrue(User.objects.filter(pk=self.superuser.pk).exists())
+
+    def make_submission(self):
+        student_user = User.objects.create_user(username="bulk-student", role=UserRole.STUDENT)
+        creator = User.objects.create_user(username="bulk-creator", role=UserRole.CONSULTANT)
+        province = Province.objects.create(name="Bulk province")
+        school = School.objects.create(name="Bulk school", province=province)
+        grade = Grade.objects.create(title="Bulk grade", school=school)
+        field = FieldOfStudy.objects.create(title="Bulk field", grade=grade)
+        student = Student.objects.create(user=student_user, field=field)
+        assignment = Assignment.objects.create(
+            title="Bulk assignment", creator=creator, attachment="assignment.txt",
+            original_filename="assignment.txt", deadline=timezone.now(), max_score=20,
+        )
+        return Submission.objects.create(
+            assignment=assignment, student=student, attachment="submission.txt",
+            original_filename="submission.txt", score=18,
+        )
+
+    def test_delete_skips_student_with_submission_and_assignment_creator(self):
+        submission = self.make_submission()
+        protected_ids = [submission.student.user_id, submission.assignment.creator_id]
+
+        response = self.client.post(
+            reverse("auth_module:user-bulk"),
+            {"action": "delete", "scope": "selected", "user_ids": [*protected_ids, self.target.pk]},
+        )
+
+        self.assertRedirects(response, reverse("auth_module:user-management"))
+        self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
+        self.assertEqual(User.objects.filter(pk__in=protected_ids, is_active=True).count(), 2)
+        submission.refresh_from_db()
+        self.assertEqual(submission.score, 18)
+        notices = {notice.tags: str(notice) for notice in get_messages(response.wsgi_request)}
+        self.assertIn("1 حساب", notices["success"])
+        self.assertIn("2 حساب", notices["warning"])
+        self.assertIn("غیرفعال‌سازی", notices["warning"])
+
+    def test_filtered_delete_with_student_profile_join_respects_scope(self):
+        submission = self.make_submission()
+        field = submission.student.field
+        other_user = User.objects.create_user(username="bulk-other", role=UserRole.STUDENT)
+        other_profile = Student.objects.create(user=other_user, field=field)
+        Student.objects.create(user=other_user, field=field)
+
+        response = self.client.post(
+            reverse("auth_module:user-bulk"),
+            {"action": "delete", "scope": "filtered", "filter_query": f"field={field.pk}"},
+        )
+
+        self.assertRedirects(response, reverse("auth_module:user-management"))
+        self.assertFalse(User.objects.filter(pk=other_user.pk).exists())
+        self.assertFalse(Student.objects.filter(pk=other_profile.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+        self.assertTrue(Submission.objects.filter(pk=submission.pk).exists())
+        notices = {notice.tags: str(notice) for notice in get_messages(response.wsgi_request)}
+        self.assertIn("1 حساب", notices["success"])
+        self.assertIn("1 حساب", notices["warning"])
+
+    def test_protected_student_can_be_deactivated_without_losing_submission(self):
+        submission = self.make_submission()
+        student_user = submission.student.user
+        response = self.client.post(
+            reverse("auth_module:user-bulk"),
+            {"action": "deactivate", "scope": "selected", "user_ids": [student_user.pk]},
+        )
+
+        self.assertRedirects(response, reverse("auth_module:user-management"))
+        student_user.refresh_from_db()
+        self.assertFalse(student_user.is_active)
+        self.assertTrue(Submission.objects.filter(pk=submission.pk).exists())
+
+    def test_non_admin_staff_cannot_delete_users(self):
+        staff = User.objects.create_user(username="bulk-staff", is_staff=True, role=UserRole.CONSULTANT)
+        self.client.force_login(staff)
+        response = self.client.post(
+            reverse("auth_module:user-bulk"),
+            {"action": "delete", "scope": "selected", "user_ids": [self.target.pk]},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())

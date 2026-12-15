@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpResponse
 from django.core.paginator import Paginator
@@ -22,7 +23,7 @@ from .forms import (
 )
 from .decorators import staff_admin_required
 from .models import Student, UserRole
-from .user_management import build_user_template_xlsx, import_users, shift_student_grade
+from .user_management import build_user_template_xlsx, delete_users, import_users, shift_student_grade
 from users_module.models import FieldOfStudy, Grade, Province, School
 
 
@@ -130,8 +131,18 @@ def user_bulk_action(request):
     if action in ("activate", "deactivate"):
         affected = users.update(is_active=action == "activate")
     elif action == "delete":
-        affected = users.count()
-        users.delete()
+        deleted, skipped = delete_users(users)
+        if deleted:
+            messages.success(request, f"{deleted} حساب کاربری برای همیشه حذف شد.")
+        if skipped:
+            messages.warning(
+                request,
+                f"{skipped} حساب کاربری به دلیل داشتن سوابق محافظت‌شده حذف نشد. "
+                "برای بستن دسترسی این کاربران بدون حذف سوابق، از «غیرفعال‌سازی» استفاده کنید.",
+            )
+        if not deleted and not skipped:
+            messages.warning(request, "هیچ حساب کاربری قابل حذفی در این انتخاب وجود نداشت.")
+        return redirect("auth_module:user-management")
     elif action in ("grade_up", "grade_down"):
         students = Student.objects.filter(user__in=users).select_related("field__grade__school")
         direction = 1 if action == "grade_up" else -1
