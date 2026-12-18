@@ -296,17 +296,27 @@
             transform: scale(1);
         }
 
+        .fanous-brand::before { pointer-events: none; }
+
+        #sidebar-close {
+            position: relative;
+            z-index: 1;
+            touch-action: manipulation;
+        }
+
         @media (max-width: 1023px) {
             .app-sidebar {
                 transform: translateX(100%);
                 box-shadow: none;
+                visibility: hidden;
+                pointer-events: none;
             }
-
             .app-sidebar.is-open {
                 transform: translateX(0);
                 box-shadow: -15px 0 40px rgba(15, 23, 42, .18);
+                visibility: visible;
+                pointer-events: auto;
             }
-
             .main-wrapper {
                 margin-right: 0 !important;
             }
@@ -352,9 +362,9 @@
                     </p>
                 </div>
 
-                <button id="sidebar-close" type="button"
-                        class="mr-auto flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:hidden">
-                    <i class="fa-solid fa-xmark text-base"></i>
+                <button id="sidebar-close" type="button" aria-label="بستن منو" aria-controls="sidebar"
+                        class="mr-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 lg:hidden">
+                    <i class="fa-solid fa-xmark text-base" aria-hidden="true"></i>
                 </button>
             </div>
 
@@ -382,6 +392,8 @@
                             id="sidebar-toggle"
                             type="button"
                             aria-label="باز کردن منو"
+                            aria-controls="sidebar"
+                            aria-expanded="false"
                             class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 lg:hidden">
                         <i class="fa-solid fa-bars text-base"></i>
                     </button>
@@ -613,6 +625,23 @@
 
         <!-- Main Content -->
         <main class="min-h-[calc(100vh-132px)] px-4 py-6 sm:px-6 lg:px-8">
+            {% if user.is_authenticated %}
+                <section data-pwa-invite hidden aria-labelledby="pwa-invite-title"
+                         class="mb-5 rounded-2xl border border-indigo-100 bg-gradient-to-l from-indigo-50 to-white px-4 py-3 shadow-sm">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700" aria-hidden="true"><i class="fa-solid fa-bell"></i></span>
+                        <div class="min-w-0 flex-auto">
+                            <h2 id="pwa-invite-title" class="text-sm font-black text-slate-900">اعلان‌های فانوس رو روشن کن</h2>
+                            <p class="mt-1 text-xs leading-6 text-slate-600">از پیام‌ها و یادآوری‌های سامانه باخبر بمون.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-pwa-invite-enable class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800">فعال‌سازی اعلان‌ها</button>
+                            <button type="button" data-pwa-invite-dismiss class="rounded-xl px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100">فعلاً نه</button>
+                        </div>
+                    </div>
+                    <p data-pwa-invite-status role="status" class="mt-1 text-xs leading-6 text-slate-600 empty:hidden"></p>
+                </section>
+            {% endif %}
             {% block content %}
             {% endblock %}
         </main>
@@ -645,21 +674,32 @@
         const profileToggle = document.getElementById('profile-toggle');
         const profileMenu = document.getElementById('profile-menu');
 
+        const mobileSidebar = matchMedia('(max-width: 1023px)');
+
         function openSidebar() {
+            if (!mobileSidebar.matches) return;
             sidebar.classList.add('is-open');
             overlay.classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
+            sidebarToggle.setAttribute('aria-expanded', 'true');
+            sidebarClose.focus();
         }
 
-        function closeSidebar() {
+        function closeSidebar(restoreFocus = false) {
+            if (!sidebar.classList.contains('is-open')) return;
             sidebar.classList.remove('is-open');
             overlay.classList.add('hidden');
             document.body.classList.remove('overflow-hidden');
+            sidebarToggle.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && mobileSidebar.matches) sidebarToggle.focus();
         }
 
         sidebarToggle?.addEventListener('click', openSidebar);
-        sidebarClose?.addEventListener('click', closeSidebar);
-        overlay?.addEventListener('click', closeSidebar);
+        sidebarClose?.addEventListener('click', () => closeSidebar(true));
+        overlay?.addEventListener('click', () => closeSidebar(true));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeSidebar(true);
+        });
 
         // مدیریت حالت جمع‌شده (Collapsed)
         if (localStorage.getItem('fanous-sidebar-collapsed') === '1') {
