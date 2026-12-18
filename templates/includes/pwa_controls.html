@@ -1,6 +1,17 @@
-<div data-pwa-controls class="space-y-2 border-t border-slate-100 p-3 text-right" dir="rtl">
+<div data-pwa-controls class="{% if login_install %}login-install{% else %}space-y-2 border-t border-slate-100 p-3 text-right{% endif %}" dir="rtl">
     <div class="flex flex-wrap gap-2">
+        {% if login_install %}
+        <button type="button" data-pwa-install class="login-install-button">
+            <span class="login-install-icon" aria-hidden="true"><i class="fa-solid fa-mobile-screen-button"></i></span>
+            <span class="login-install-copy">
+                <strong>نصب فانوس</strong>
+                <small>دسترسی سریع از صفحهٔ اصلی</small>
+            </span>
+            <i class="fa-solid fa-download login-install-download" aria-hidden="true"></i>
+        </button>
+        {% else %}
         <button type="button" data-pwa-install class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700"><i class="fa-solid fa-mobile-screen-button"></i> نصب فانوس</button>
+        {% endif %}
         {% if request.user.is_authenticated %}
         <button type="button" data-pwa-enable class="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fa-solid fa-bell"></i> فعال‌سازی اعلان گوشی</button>
         <button type="button" data-pwa-disable hidden class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">خاموش کردن اعلان</button>

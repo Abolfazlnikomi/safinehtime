@@ -63,6 +63,62 @@
         .login-brand-logo {
             filter: drop-shadow(0 12px 24px rgba(15, 23, 42, .18));
         }
+
+        .login-install {
+            margin-block-start: 1.25rem;
+        }
+
+        .login-install-button:not([hidden]) {
+            display: flex;
+            align-items: center;
+            gap: .85rem;
+            width: 100%;
+            min-height: 76px;
+            padding: .85rem 1rem;
+            border: 1px solid #d6e2fb;
+            border-radius: 1.15rem;
+            background: linear-gradient(110deg, #e6eeff, #f5f7ff 75%);
+            box-shadow: 0 6px 18px #3157ab14;
+            color: #172554;
+            text-align: start;
+            transition: border-color .18s ease, box-shadow .18s ease;
+        }
+
+        .login-install-button:hover {
+            border-color: #9ab6f5;
+            box-shadow: 0 8px 24px #3157ab26;
+        }
+
+        .login-install-button:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 3px;
+        }
+
+        .login-install-icon {
+            display: grid;
+            flex: 0 0 2.75rem;
+            height: 2.75rem;
+            place-items: center;
+            border-radius: .85rem;
+            background: linear-gradient(145deg, #2563eb, #4338ca);
+            color: #fff;
+            font-size: 1.15rem;
+        }
+
+        .login-install-copy {
+            display: grid;
+            flex: 1;
+            gap: .2rem;
+        }
+
+        .login-install-copy strong { font-size: 1rem; font-weight: 900; }
+        .login-install-copy small { font-size: .75rem; color: #4b5d7b; }
+        .login-install-download { color: #3157ab; }
+        .login-install [data-pwa-status]:not(:empty) { margin-block-start: .65rem; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .login-install-button:not([hidden]) { transition: none; }
+        }
     </style>
 </head>
 
@@ -222,7 +278,7 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                 </form>
-                {% include "includes/pwa_controls.html" %}
+                {% include "includes/pwa_controls.html" with login_install=True %}
 
                 <div class="mt-8 border-t border-slate-100 pt-6 text-center">
                     <p class="text-xs leading-6 text-slate-400">

@@ -1,10 +1,9 @@
-{% extends "base.html" %}
-{% load static shamsi %}
+{% extends "study_module/_report_base.html" %}
+{% load shamsi %}
 {% block title %}جزئیات گزارش مطالعه | فانوس{% endblock %}
 {% block page_title %}گزارش مطالعه{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}"><link rel="stylesheet" href="{% static 'study_module/reports.css' %}">{% endblock %}
 {% block content %}
-<div class="study-ui study-page study-glass study-detail">
+<div class="study-ui study-page study-staff-report study-detail">
   <a class="study-back" href="{% url 'study_module:reports' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به دانش‌آموزان</a>
   <header class="study-banner study-glass-hero">
     <div class="study-banner-copy">
