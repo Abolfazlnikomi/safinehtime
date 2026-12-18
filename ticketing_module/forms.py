@@ -134,6 +134,12 @@ class ReferralForm(forms.Form):
         ).distinct()
         if actor and actor.role == UserRole.CONSULTANT:
             self.fields["queue"].choices = [(TicketQueue.TRUSTEE, "مسئول منطقه")]
+        from dashboard_module.models import RoleAvailability
+        disabled = set(RoleAvailability.objects.filter(is_active=False).exclude(role=UserRole.ADMIN).values_list("role", flat=True))
+        queue_roles = {TicketQueue.CONSULTANT: UserRole.CONSULTANT, TicketQueue.TRUSTEE: UserRole.PROVINCE_TRUSTEE, TicketQueue.MODERATOR: UserRole.CONTENT_MODERATOR}
+        choices = [(queue, label) for queue, label in self.fields["queue"].choices if queue_roles.get(queue) not in disabled]
+        self.fields["queue"].choices = choices or [(TicketQueue.ADMIN, "مدیر سیستم")]
+        self.fields["assignee"].queryset = self.fields["assignee"].queryset.exclude(role__in=disabled, is_superuser=False)
 
     def clean(self):
         cleaned = super().clean()

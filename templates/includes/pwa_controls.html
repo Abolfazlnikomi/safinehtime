@@ -1,0 +1,10 @@
+<div data-pwa-controls class="space-y-2 border-t border-slate-100 p-3 text-right" dir="rtl">
+    <div class="flex flex-wrap gap-2">
+        <button type="button" data-pwa-install class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700"><i class="fa-solid fa-mobile-screen-button"></i> نصب فانوس</button>
+        {% if request.user.is_authenticated %}
+        <button type="button" data-pwa-enable class="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fa-solid fa-bell"></i> فعال‌سازی اعلان گوشی</button>
+        <button type="button" data-pwa-disable hidden class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">خاموش کردن اعلان</button>
+        {% endif %}
+    </div>
+    <p data-pwa-status role="status" class="text-xs leading-6 text-slate-600"></p>
+</div>

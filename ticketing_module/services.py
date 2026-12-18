@@ -151,6 +151,10 @@ def route_after_initial_approval(ticket, actor):
         queue = TicketQueue.TRUSTEE
     else:
         queue = TicketQueue.CONSULTANT
+    from dashboard_module.models import RoleAvailability
+    target_role = {TicketQueue.CONSULTANT: UserRole.CONSULTANT, TicketQueue.TRUSTEE: UserRole.PROVINCE_TRUSTEE}[queue]
+    if not RoleAvailability.enabled(target_role):
+        queue = TicketQueue.ADMIN
     old_queue = ticket.current_queue
     ticket.current_queue = queue
     if not ticket.is_private_consultation:

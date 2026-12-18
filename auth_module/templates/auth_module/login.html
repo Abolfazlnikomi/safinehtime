@@ -7,6 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>ورود | فانوس</title>
+    <meta name="theme-color" content="#172554">
+    {% include "includes/pwa_head.html" %}
     <link rel="icon" type="image/png" href="{% static 'images/fanous-logo.png' %}">
 
     <script src="{% static 'tailwind/tailwind.js' %}"></script>
@@ -220,6 +222,7 @@
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
                 </form>
+                {% include "includes/pwa_controls.html" %}
 
                 <div class="mt-8 border-t border-slate-100 pt-6 text-center">
                     <p class="text-xs leading-6 text-slate-400">

@@ -135,7 +135,8 @@ def ticket_create(request):
 
                 if has_attachment:
                     # فقط تیکت دارای فایل برای ناظر ارسال می‌شود.
-                    ticket.current_queue = TicketQueue.MODERATOR
+                    from dashboard_module.models import RoleAvailability
+                    ticket.current_queue = TicketQueue.MODERATOR if RoleAvailability.enabled(UserRole.CONTENT_MODERATOR) else TicketQueue.ADMIN
                     ticket.status = TicketStatus.PENDING_APPROVAL
                 else:
                     # تیکت متنی مستقیماً وارد جریان پاسخ‌گویی می‌شود.

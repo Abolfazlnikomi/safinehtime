@@ -16,6 +16,77 @@ from quiz_module.models import Quiz
 from .models import ModuleAvailability, PresencePeak
 
 
+class WebPushTests(TestCase):
+    def setUp(self):
+        from .push import b64url
+        self.user = User.objects.create_user(username="push-user")
+        self.client.force_login(self.user)
+        self.payload = {"endpoint": "https://fcm.googleapis.com/fcm/send/example",
+                        "keys": {"p256dh": b64url(bytes([4]) + b"x" * 64), "auth": b64url(b"x" * 16)}}
+
+    def subscribe(self):
+        from .models import PushSubscription
+        response = self.client.post(reverse("push_subscription"), self.payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        return PushSubscription.objects.get()
+
+    def test_install_manifest_and_worker(self):
+        manifest = self.client.get(reverse("pwa_manifest")).json()
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["start_url"], "/dashboard/")
+        worker = self.client.get(reverse("pwa_worker"))
+        self.assertEqual(worker["Service-Worker-Allowed"], "/")
+        self.assertIn(b"showNotification", b"".join(worker.streaming_content))
+        self.assertContains(self.client.get(reverse("dashboard")), "data-pwa-enable")
+
+    def test_public_key_config_requires_authentication(self):
+        from .models import PushKey
+        with patch("dashboard_module.pwa_views.push_keys", return_value=PushKey(public_key="test-public-key")):
+            response = self.client.get(reverse("push_config"))
+            self.assertEqual(response.json()["publicKey"], "test-public-key")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("push_config")).status_code, 302)
+
+    def test_subscription_scope_validation_and_logout(self):
+        from .models import PushSubscription
+        from .push import dispatch_once
+        subscription = self.subscribe()
+        self.assertEqual(subscription.user, self.user)
+        invalid = {**self.payload, "endpoint": "https://fcm.googleapis.com.evil.example/push"}
+        self.assertEqual(self.client.post(reverse("push_subscription"), invalid, content_type="application/json").status_code, 400)
+        self.client.logout()
+        with patch("dashboard_module.push.deliver") as deliver:
+            dispatch_once()
+            deliver.assert_not_called()
+        self.assertFalse(PushSubscription.objects.exists())
+
+    def test_dispatch_only_for_new_visible_notifications(self):
+        from .push import dispatch_once
+        subscription = self.subscribe()
+        first = timezone.now() + timedelta(seconds=1)
+        with patch("dashboard_module.push.scheduled_events", return_value=[{
+            "id": "classroom-1", "kind": "classroom", "title": "Class",
+            "starts_at": first.isoformat(), "ends_at": (first + timedelta(hours=1)).isoformat(),
+            "url": "/classes/", "live": True,
+        }]), patch("dashboard_module.push.deliver", return_value=True) as deliver:
+            dispatch_once(first)
+            dispatch_once(first + timedelta(seconds=30))
+            deliver.assert_called_once()
+        subscription.refresh_from_db()
+        self.assertEqual(len(subscription.seen_events), 1)
+
+    def test_unsubscribe_removes_only_own_device(self):
+        from .models import PushSubscription
+        self.subscribe()
+        self.client.force_login(User.objects.create_user(username="other-push-user"))
+        data = {"endpoint": self.payload["endpoint"], "unsubscribe": True}
+        self.client.post(reverse("push_subscription"), data, content_type="application/json")
+        self.assertEqual(PushSubscription.objects.count(), 1)
+        self.client.force_login(self.user)
+        self.client.post(reverse("push_subscription"), data, content_type="application/json")
+        self.assertFalse(PushSubscription.objects.exists())
+
+
 class QuestionBankSidebarTests(SimpleTestCase):
     def render_sidebar(self, user, active=True):
         request = RequestFactory().get(reverse("questions_module:choose_mode"))

@@ -19,7 +19,8 @@ from counseling_module.models import StudentConsultantAssignment
 from counseling_module.services import manageable_students_for
 from assignments_module.services import dashboard_assignments
 from study_module.services import study_summary
-from .models import ModuleAvailability, UserPresence
+from .models import ModuleAvailability, UserPresence, RoleAvailability
+from django.db import transaction
 
 # ایمپورت مدل اخبار
 from news_module.models import Article
@@ -125,7 +126,37 @@ def module_settings(request):
     states = dict(ModuleAvailability.objects.values_list("code", "is_active"))
     modules = [{"code": code, "label": label, "active": states.get(code, True)}
                for code, label in ModuleAvailability.Code.choices]
-    return render(request, "dashboard_module/module_settings.html", {"modules": modules})
+    role_states = dict(RoleAvailability.objects.values_list("role", "is_active"))
+    roles = [{"code": code, "label": label, "active": role_states.get(code, True)}
+             for code, label in UserRole.choices if code != UserRole.ADMIN]
+    return render(request, "dashboard_module/module_settings.html", {"modules": modules, "roles": roles})
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def toggle_role(request, code):
+    if not (request.user.is_superuser or request.user.role == UserRole.ADMIN):
+        raise PermissionDenied
+    if code not in UserRole.values or code == UserRole.ADMIN:
+        raise PermissionDenied
+    state, _ = RoleAvailability.objects.select_for_update().get_or_create(role=code)
+    state.is_active = not state.is_active
+    state.save(update_fields=["is_active"])
+    if not state.is_active:
+        from ticketing_module.models import Ticket, TicketQueue, TicketStatus, TicketAuditLog
+        queue = {UserRole.CONSULTANT: TicketQueue.CONSULTANT, UserRole.PROVINCE_TRUSTEE: TicketQueue.TRUSTEE,
+                 UserRole.CONTENT_MODERATOR: TicketQueue.MODERATOR}.get(code)
+        if queue:
+            tickets = Ticket.objects.filter(current_queue=queue).exclude(status=TicketStatus.CLOSED)
+            ticket_ids = list(tickets.values_list("pk", flat=True))
+            tickets.update(current_queue=TicketQueue.ADMIN)
+            TicketAuditLog.objects.bulk_create([
+                TicketAuditLog(ticket_id=ticket_id, actor=request.user, action=TicketAuditLog.Action.REFERRED,
+                               from_queue=queue, to_queue=TicketQueue.ADMIN, description="ارجاع به مدیر به دلیل غیرفعال شدن نقش")
+                for ticket_id in ticket_ids
+            ])
+    return redirect("module_settings")
 
 
 @login_required

@@ -4,7 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 from datetime import timedelta
 
-from .models import ModuleAvailability, PresencePeak, UserPresence
+from .models import ModuleAvailability, PresencePeak, UserPresence, RoleAvailability
+from django.contrib.auth import logout
 
 
 class ModuleAvailabilityMiddleware:
@@ -21,6 +22,10 @@ class ModuleAvailabilityMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         is_admin = user and user.is_authenticated and (user.is_superuser or getattr(user, "role", None) == "ADMIN")
+        if user and user.is_authenticated and not is_admin and not RoleAvailability.enabled(user.role):
+            logout(request)
+            messages.warning(request, "نقش کاربری شما موقتاً غیرفعال شده است.")
+            return redirect("auth_module:login")
         if user and user.is_authenticated:
             now = timezone.now()
             presence, created = UserPresence.objects.get_or_create(user=user, defaults={"last_seen": now})

@@ -11,6 +11,63 @@ from .services import manageable_students_for
 
 
 class CounselingFlowTests(TestCase):
+    def test_bulk_assignment_and_report_permissions(self):
+        from study_module.models import StudySession
+        from django.utils import timezone
+        from zipfile import ZipFile
+        from io import BytesIO
+
+        bulk_url = reverse("counseling:bulk_assign")
+        payload = {"student_ids": [self.student.pk, self.other_student.pk], "consultant": self.consultant.pk}
+        self.client.force_login(self.trustee)
+        self.assertEqual(self.client.post(bulk_url, payload).status_code, 403)
+        self.assertFalse(StudentConsultantAssignment.objects.exists())
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.post(bulk_url, payload).status_code, 302)
+        self.assertEqual(StudentConsultantAssignment.objects.filter(consultant=self.consultant).count(), 2)
+        StudySession.objects.create(student=self.student_user, subject="Math", duration_minutes=75, studied_on=timezone.localdate())
+        url = reverse("study_module:report_detail", args=[self.student.pk])
+        other_url = reverse("study_module:report_detail", args=[self.other_student.pk])
+        for actor in (self.admin_user, self.trustee, self.consultant):
+            self.client.force_login(actor)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            response = self.client.get(url, {"export": "xlsx"})
+            self.assertEqual(response.status_code, 200)
+            with ZipFile(BytesIO(response.content)) as workbook:
+                self.assertIn(b"<v>75</v>", workbook.read("xl/worksheets/sheet1.xml"))
+        self.client.force_login(self.trustee)
+        self.assertEqual(self.client.get(other_url, {"export": "xlsx"}).status_code, 404)
+        self.client.force_login(self.other_consultant)
+        self.assertEqual(self.client.get(url, {"export": "xlsx"}).status_code, 404)
+
+    def test_role_disable_preserves_assignments_and_blocks_sessions(self):
+        from dashboard_module.models import RoleAvailability
+        from ticketing_module.models import TicketType, TicketStatus, TicketAuditLog
+        from ticketing_module.services import route_after_initial_approval
+
+        StudentConsultantAssignment.objects.create(student=self.student, consultant=self.consultant)
+        existing = Ticket.objects.create(student=self.student, title="Existing", ticket_type=TicketType.PSYCHOLOGY,
+                                         current_queue=TicketQueue.CONSULTANT, status=TicketStatus.OPEN)
+        self.client.force_login(self.admin_user)
+        toggle = reverse("toggle_role", args=[UserRole.CONSULTANT])
+        self.assertEqual(self.client.post(toggle).status_code, 302)
+        self.assertFalse(RoleAvailability.enabled(UserRole.CONSULTANT))
+        existing.refresh_from_db()
+        self.assertEqual(existing.current_queue, TicketQueue.ADMIN)
+        self.assertTrue(TicketAuditLog.objects.filter(ticket=existing, to_queue=TicketQueue.ADMIN).exists())
+        incoming = Ticket.objects.create(student=self.student, title="Incoming", ticket_type=TicketType.PSYCHOLOGY)
+        route_after_initial_approval(incoming, self.student_user)
+        self.assertEqual(incoming.current_queue, TicketQueue.ADMIN)
+        self.assertEqual(self.client.post(reverse("toggle_role", args=[UserRole.ADMIN])).status_code, 403)
+        self.client.force_login(self.consultant)
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("auth_module:login"))
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.get(reverse("study_module:index")).status_code, 200)
+        self.assertTrue(StudentConsultantAssignment.objects.filter(student=self.student).exists())
+        self.client.force_login(self.admin_user)
+        self.client.post(toggle)
+        self.assertTrue(RoleAvailability.enabled(UserRole.CONSULTANT))
+
     @classmethod
     def setUpTestData(cls):
         cls.province = Province.objects.create(name="hormozgan")
@@ -132,7 +189,7 @@ class CounselingFlowTests(TestCase):
         self.client.force_login(self.other_consultant)
         self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_private_ticket_is_moderated_then_sent_only_to_assigned_consultant(self):
+    def test_private_text_messages_are_sent_directly_to_assigned_consultant(self):
         StudentConsultantAssignment.objects.create(
             student=self.student, consultant=self.consultant, assigned_by=self.admin_user
         )
@@ -146,54 +203,57 @@ class CounselingFlowTests(TestCase):
         ticket = Ticket.objects.get()
         self.assertRedirects(response, reverse("ticketing:detail", args=[ticket.pk]))
         self.assertTrue(ticket.is_private_consultation)
-        self.assertEqual(ticket.current_queue, TicketQueue.MODERATOR)
+        self.assertEqual(ticket.current_queue, TicketQueue.CONSULTANT)
+        self.assertEqual(ticket.status, "OPEN")
         self.assertEqual(ticket.current_assignee_user, self.consultant)
         first_message = ticket.messages.get()
-        self.assertEqual(first_message.moderation_status, ModerationStatus.PENDING)
-
-        self.client.force_login(self.other_consultant)
-        self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 403)
-        self.client.force_login(self.consultant)
-        self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 403)
-
-        self.client.force_login(self.moderator)
-        self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 200)
-        self.client.post(
-            reverse("ticketing:moderate_message", args=[first_message.pk]),
-            {"decision": "approve", "note": "مناسب است"},
-        )
-        ticket.refresh_from_db()
-        first_message.refresh_from_db()
         self.assertEqual(first_message.moderation_status, ModerationStatus.APPROVED)
-        self.assertEqual(ticket.current_queue, TicketQueue.CONSULTANT)
-        self.assertEqual(ticket.current_assignee_user, self.consultant)
+        self.assertIsNone(first_message.reviewed_by_id)
 
         self.client.force_login(self.other_consultant)
         self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 403)
         self.client.force_login(self.consultant)
-        self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 200)
+        self.assertContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), first_message.content)
         self.client.post(
             reverse("ticketing:add_message", args=[ticket.pk]),
             {"content": "پاسخ خصوصی مشاور"},
         )
         answer = ticket.messages.get(sender=self.consultant)
-        self.assertEqual(answer.moderation_status, ModerationStatus.PENDING)
+        self.assertEqual(answer.moderation_status, ModerationStatus.APPROVED)
 
-        self.client.force_login(self.student_user)
-        self.assertNotContains(
-            self.client.get(reverse("ticketing:detail", args=[ticket.pk])),
-            "پاسخ خصوصی مشاور",
-        )
-        self.client.force_login(self.moderator)
-        self.client.post(
-            reverse("ticketing:moderate_message", args=[answer.pk]),
-            {"decision": "approve"},
-        )
         self.client.force_login(self.student_user)
         self.assertContains(
             self.client.get(reverse("ticketing:detail", args=[ticket.pk])),
             "پاسخ خصوصی مشاور",
         )
+        self.client.post(reverse("ticketing:add_message", args=[ticket.pk]), {"content": "پیام پیگیری دانش‌آموز"})
+        self.assertEqual(ticket.messages.get(content="پیام پیگیری دانش‌آموز").moderation_status, ModerationStatus.APPROVED)
+        self.client.force_login(self.consultant)
+        self.assertContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), "پیام پیگیری دانش‌آموز")
+
+    def test_private_ticket_with_attachment_still_requires_review(self):
+        from tempfile import TemporaryDirectory
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        StudentConsultantAssignment.objects.create(student=self.student, consultant=self.consultant)
+        self.client.force_login(self.student_user)
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            self.client.post(reverse("counseling:private_ticket"), {
+                "title": "Private attachment", "content": "Attachment message",
+                "attachment": SimpleUploadedFile("note.txt", b"attachment", content_type="text/plain"),
+            })
+            ticket = Ticket.objects.get()
+            first_message = ticket.messages.get()
+            self.assertEqual(ticket.current_queue, TicketQueue.MODERATOR)
+            self.assertEqual(first_message.moderation_status, ModerationStatus.PENDING)
+            self.client.force_login(self.consultant)
+            self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 403)
+            self.client.force_login(self.moderator)
+            self.client.post(reverse("ticketing:moderate_message", args=[first_message.pk]), {"decision": "approve"})
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.current_queue, TicketQueue.CONSULTANT)
+            self.client.force_login(self.consultant)
+            self.assertContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), first_message.content)
 
     def test_student_without_assignment_cannot_create_private_ticket(self):
         self.client.force_login(self.student_user)

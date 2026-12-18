@@ -207,3 +207,4 @@ CSRF_TRUSTED_ORIGINS = [
 # برای لوکال روی False قرار دارند تا احراز هویت بدون HTTPS کار کند
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+WEB_PUSH_SUBJECT = os.environ.get("WEB_PUSH_SUBJECT", "mailto:admin@fanooslms.ir")

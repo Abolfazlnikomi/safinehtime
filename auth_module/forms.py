@@ -6,6 +6,12 @@ from django.core.validators import RegexValidator
 from django.utils.translation import gettext_lazy as _
 
 class LoginForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        from dashboard_module.models import RoleAvailability
+        if not user.is_superuser and not RoleAvailability.enabled(user.role):
+            raise forms.ValidationError("نقش کاربری شما موقتاً غیرفعال شده است.")
+
     username = forms.CharField(
         label="نام کاربری",
         widget=forms.TextInput(

@@ -28,6 +28,9 @@ class AssignmentForm(forms.ModelForm):
         self.fields["consultant"].queryset = get_user_model().objects.filter(
             role=UserRole.CONSULTANT, is_active=True
         ).order_by("last_name", "first_name", "username")
+        from dashboard_module.models import RoleAvailability
+        if not RoleAvailability.enabled(UserRole.CONSULTANT):
+            self.fields["consultant"].queryset = self.fields["consultant"].queryset.none()
         self.fields["consultant"].label_from_instance = lambda user: (
             user.get_full_name().strip() or user.username
         )

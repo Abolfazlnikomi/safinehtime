@@ -37,13 +37,18 @@ def subject_colors(student):
     }
 
 
-def study_summary(student, period=DEFAULT_PERIOD, *, colors=None):
+def period_sessions(student, period):
     today = timezone.localdate()
     sessions = StudySession.objects.filter(student=student, studied_on__lte=today)
     if period != "all":
         start = today - timedelta(days=int(period) - 1)
         sessions = sessions.filter(studied_on__gte=start)
 
+    return sessions
+
+
+def study_summary(student, period=DEFAULT_PERIOD, *, colors=None):
+    sessions = period_sessions(student, period)
     rows = list(sessions.values("subject").annotate(
         minutes=Sum("duration_minutes"), sessions=Count("pk"),
     ).order_by("-minutes", "subject"))

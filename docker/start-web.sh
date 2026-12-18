@@ -7,6 +7,9 @@ python manage.py collectstatic --noinput
 echo "Running migrations..."
 python manage.py migrate --noinput
 
+echo "Starting web push worker..."
+python manage.py send_web_push --watch &
+
 echo "Starting Gunicorn..."
 gunicorn safineh.wsgi:application \
     --bind 127.0.0.1:8000 \

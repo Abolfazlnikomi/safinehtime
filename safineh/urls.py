@@ -3,8 +3,13 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
+from dashboard_module import pwa_views
 
 urlpatterns = [
+    path("manifest.webmanifest", pwa_views.manifest, name="pwa_manifest"),
+    path("sw.js", pwa_views.service_worker, name="pwa_worker"),
+    path("push/config/", pwa_views.push_config, name="push_config"),
+    path("push/subscription/", pwa_views.push_subscription, name="push_subscription"),
     path('assignments/', include('assignments_module.urls')),
     path('student-records/', include('student_records.urls')),
     path('my-study/', include('study_module.urls')),

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block page_title %}مشاور من{% endblock %}
+{% block content %}
+<section class="rounded-3xl bg-white p-8 text-center shadow">
+  <h1 class="text-xl font-black">مشاوره اختصاصی موقتاً غیرفعال است</h1>
+  <p class="my-4 text-slate-600">برنامه شخصی و ثبت مطالعه همچنان در دسترس شماست. برای دریافت کمک با مدیر سامانه در ارتباط باشید.</p>
+  <div class="flex flex-wrap justify-center gap-3"><a class="rounded-xl bg-indigo-700 p-3 text-white" href="{% url 'ticketing:create' %}">ارسال تیکت</a><a class="rounded-xl bg-slate-100 p-3" href="{% url 'study_module:index' %}">مطالعه من</a><a class="rounded-xl bg-slate-100 p-3" href="{% url 'plans_module:board' %}">برنامه شخصی</a></div>
+</section>
+{% endblock %}

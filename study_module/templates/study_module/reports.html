@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block page_title %}گزارش مطالعه دانش‌آموزان{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <header class="rounded-3xl bg-indigo-900 p-7 text-white"><h1 class="text-2xl font-black">مطالعه دانش‌آموزان</h1><p class="mt-2 text-sm">گزارش جداگانه و خروجی اکسل هر دانش‌آموز</p></header>
+  <form method="get" class="flex gap-2 rounded-2xl bg-white p-4"><input name="q" value="{{ query }}" class="min-w-0 flex-1 rounded-xl border p-3" placeholder="جست‌وجوی نام، پایه یا رشته"><button class="rounded-xl bg-indigo-700 px-4 text-white">جست‌وجو</button></form>
+  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+  {% for student in students %}
+    <article class="rounded-2xl bg-white p-5 shadow-sm"><h2 class="font-black">{{ student.user.get_full_name|default:student.user.username }}</h2><p class="my-2 text-xs text-slate-500">{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p><a class="font-bold text-indigo-700" href="{% url 'study_module:report_detail' student.pk %}">مشاهده گزارش <i class="fa-solid fa-chart-simple"></i></a></article>
+  {% empty %}<p class="p-5">دانش‌آموزی در محدوده شما یافت نشد.</p>{% endfor %}
+  </div>
+  <nav class="flex gap-4">{% if students.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ students.previous_page_number }}">قبلی</a>{% endif %}<span>{{ students.number }} / {{ students.paginator.num_pages }}</span>{% if students.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ students.next_page_number }}">بعدی</a>{% endif %}</nav>
+</div>
+{% endblock %}

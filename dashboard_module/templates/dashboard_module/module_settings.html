@@ -17,5 +17,14 @@
     </form>
     {% endfor %}
   </div>
+  <h2 class="mt-8 mb-3 text-xl font-black">مدیریت نقش‌های سامانه</h2>
+  <p class="mb-4 text-sm text-slate-600">با خاموش کردن نقش، ورود کاربران آن نقش متوقف می‌شود. اطلاعات حفظ می‌شود و صف تیکت‌ها به مدیر منتقل می‌شود. نقش مدیر برای جلوگیری از قفل شدن سامانه همیشه فعال است.</p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% for role in roles %}
+    <form method="post" action="{% url 'toggle_role' role.code %}" class="flex items-center justify-between gap-4 rounded-3xl bg-white p-6 shadow" onsubmit="return confirm('وضعیت این نقش تغییر کند؟')">
+      {% csrf_token %}<h3 class="font-black">{{ role.label }}</h3><button class="rounded-xl px-4 py-3 text-white font-bold {% if role.active %}bg-emerald-600{% else %}bg-slate-500{% endif %}">{% if role.active %}فعال · خاموش کن{% else %}خاموش · فعال کن{% endif %}</button>
+    </form>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

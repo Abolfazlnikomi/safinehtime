@@ -5,6 +5,13 @@ from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+from django.http import HttpResponse
+from django.views.decorators.http import require_GET
+from auth_module.decorators import role_required
+from auth_module.models import Student, ProvinceTrustee
+from counseling_module.services import search_students
+from .services import period_sessions
+from .export import study_workbook
 
 from auth_module.models import UserRole
 
@@ -17,6 +24,47 @@ def check_student(user):
     if user.role != UserRole.STUDENT:
         raise PermissionDenied
     return True
+
+
+def report_students(user):
+    students = Student.objects.filter(user__role=UserRole.STUDENT).select_related("user", "field__grade__school__province")
+    if user.is_superuser or user.role == UserRole.ADMIN:
+        return students
+    if user.role == UserRole.CONSULTANT:
+        return students.filter(consultant_assignment__consultant=user)
+    if user.role == UserRole.PROVINCE_TRUSTEE:
+        return students.filter(field__grade__school__province_id__in=ProvinceTrustee.objects.filter(user=user).values("province_id"))
+    return students.none()
+
+
+REPORT_ROLES = (UserRole.ADMIN, UserRole.CONSULTANT, UserRole.PROVINCE_TRUSTEE)
+
+
+@role_required(*REPORT_ROLES)
+@require_GET
+def reports(request):
+    query = request.GET.get("q", "").strip()
+    students = search_students(report_students(request.user), query).order_by("user__last_name", "user__first_name", "pk")
+    return render(request, "study_module/reports.html", {"students": Paginator(students, 24).get_page(request.GET.get("page")), "query": query})
+
+
+@role_required(*REPORT_ROLES)
+@require_GET
+def report_detail(request, student_id):
+    student = get_object_or_404(report_students(request.user), pk=student_id)
+    period = request.GET.get("period", DEFAULT_PERIOD)
+    if period not in PERIODS:
+        period = DEFAULT_PERIOD
+    sessions = period_sessions(student.user, period)
+    if request.GET.get("export") == "xlsx":
+        response = HttpResponse(study_workbook(student, sessions, period), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        response["Content-Disposition"] = f'attachment; filename="study-{student.pk}-{period}.xlsx"'
+        return response
+    history = Paginator(sessions, 25).get_page(request.GET.get("page"))
+    for session in history:
+        session.duration_label = duration_label(session.duration_minutes)
+    return render(request, "study_module/report_detail.html", {"student": student, "history": history,
+        "study_summary": study_summary(student.user, period), "period": period, "periods": PERIODS})
 
 
 @login_required

@@ -83,6 +83,9 @@
 {% endif %}
 <section class="sidebar-section space-y-1" data-sidebar-section="guidance" aria-labelledby="sidebar-guidance-title">
     <p id="sidebar-guidance-title" class="nav-section-title mb-1.5 px-3 text-[10px] font-black uppercase tracking-widest text-slate-400">برنامه‌ریزی و مشاوره</p>
+{% if user.is_superuser or user.role == 'ADMIN' or user.role == 'CONSULTANT' or user.role == 'PROVINCE_TRUSTEE' %}
+<a href="{% url 'study_module:reports' %}" class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if request.resolver_match.namespace == 'study_module' %}active{% else %}text-slate-600{% endif %}"><span class="sidebar-icon text-violet-700 bg-violet-100"><i class="fa-solid fa-chart-simple"></i></span><span>گزارش مطالعه دانش‌آموزان</span></a>
+{% endif %}
 <a href="{% url 'plans_module:board' %}"
                    class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if '/plans/' in request.path %}active{% else %}text-slate-600{% endif %}" title="برنامه مطالعاتی">
                     <span class="sidebar-icon text-amber-500 bg-amber-50"><i class="fa-solid fa-calendar-days"></i></span>

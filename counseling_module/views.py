@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from auth_module.decorators import role_required
 from auth_module.models import Student, UserRole
@@ -11,6 +12,7 @@ from dashboard_module.location_filters import location_options
 from questions_module.models import ExamSession
 from quiz_module.models import QuizAttempt
 from ticketing_module.models import (
+    ModerationStatus,
     Ticket,
     TicketAuditLog,
     TicketMessage,
@@ -70,6 +72,29 @@ def manage_assignments(request):
             **location,
         },
     )
+
+
+@role_required(*MANAGER_ROLES)
+@require_POST
+def bulk_assign(request):
+    form = AssignmentForm(request.POST)
+    ids = set(request.POST.getlist("student_ids"))
+    if not ids or any(not value.isascii() or not value.isdecimal() for value in ids) or not form.is_valid():
+        messages.error(request, "دانش‌آموزان و مشاور معتبر را انتخاب کنید.")
+        return redirect("counseling:manage")
+    with transaction.atomic():
+        students = list(manageable_students_for(request.user).filter(pk__in=ids).values_list("pk", flat=True))
+        if len(students) != len(ids):
+            raise PermissionDenied
+        list(Student.objects.select_for_update().filter(pk__in=students).order_by("pk"))
+        for student_id in students:
+            StudentConsultantAssignment.objects.update_or_create(
+                student_id=student_id,
+                defaults={"consultant": form.cleaned_data["consultant"], "assigned_by": request.user,
+                          "note": form.cleaned_data["note"]},
+            )
+    messages.success(request, f"مشاور برای {len(students)} دانش‌آموز تخصیص یافت.")
+    return redirect("counseling:manage")
 
 
 @role_required(*MANAGER_ROLES)
@@ -224,6 +249,9 @@ def student_performance(request, student_id):
 
 @role_required(UserRole.STUDENT)
 def my_consultant(request):
+    from dashboard_module.models import RoleAvailability
+    if not RoleAvailability.enabled(UserRole.CONSULTANT):
+        return render(request, "counseling_module/consultant_unavailable.html")
     student = Student.objects.filter(user=request.user).select_related(
         "field__grade__school__province"
     ).first()
@@ -248,39 +276,55 @@ def my_consultant(request):
 
 @role_required(UserRole.STUDENT)
 def create_private_ticket(request):
+    from dashboard_module.models import RoleAvailability
+    if not RoleAvailability.enabled(UserRole.CONSULTANT):
+        messages.warning(request, "مشاوره اختصاصی موقتاً در دسترس نیست؛ از بخش تیکت با مدیر در ارتباط باشید.")
+        return redirect("counseling:my_consultant")
     student = get_object_or_404(Student.objects.select_related("user"), user=request.user)
     assignment = get_object_or_404(
         StudentConsultantAssignment.objects.select_related("consultant"), student=student
     )
     form = PrivateCounselingTicketForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
+        attachment = form.cleaned_data.get("attachment")
+        requires_review = bool(attachment)
+        queue = TicketQueue.CONSULTANT
+        if requires_review:
+            queue = TicketQueue.MODERATOR if RoleAvailability.enabled(UserRole.CONTENT_MODERATOR) else TicketQueue.ADMIN
         with transaction.atomic():
             ticket = Ticket.objects.create(
                 title=form.cleaned_data["title"],
                 student=student,
                 ticket_type=TicketType.PSYCHOLOGY,
-                current_queue=TicketQueue.MODERATOR,
+                current_queue=queue,
                 current_assignee_user=assignment.consultant,
-                status=TicketStatus.PENDING_APPROVAL,
+                status=TicketStatus.PENDING_APPROVAL if requires_review else TicketStatus.OPEN,
                 is_private_consultation=True,
             )
             TicketMessage.objects.create(
                 ticket=ticket,
                 sender=request.user,
                 content=form.cleaned_data["content"],
-                attachment=form.cleaned_data.get("attachment"),
+                attachment=attachment,
+                moderation_status=ModerationStatus.PENDING if requires_review else ModerationStatus.APPROVED,
+                is_approved_by_moderator=not requires_review,
             )
             TicketAuditLog.objects.create(
                 ticket=ticket,
                 actor=request.user,
                 action=TicketAuditLog.Action.CREATED,
-                to_queue=TicketQueue.MODERATOR,
+                to_queue=queue,
                 to_user=assignment.consultant,
-                description="گفت‌وگوی خصوصی در انتظار تأیید ناظر؛ مقصد نهایی مشاور اختصاصی است",
+                description=(
+                    "گفت‌وگوی خصوصی دارای پیوست در انتظار بررسی"
+                    if requires_review
+                    else "ارسال مستقیم پیام متنی به مشاور اختصاصی بدون نیاز به تأیید"
+                ),
             )
         messages.success(
             request,
-            "پیام ثبت شد و پس از تأیید ناظر فقط برای مشاور اختصاصی شما ارسال می‌شود.",
+            "پیام ثبت شد و پس از بررسی پیوست برای مشاور اختصاصی شما ارسال می‌شود."
+            if requires_review else "پیام متنی شما مستقیماً برای مشاور اختصاصی ارسال شد.",
         )
         return redirect("ticketing:detail", pk=ticket.pk)
     return render(

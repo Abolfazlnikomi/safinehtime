@@ -14,6 +14,7 @@
     </title>
 
     <meta name="theme-color" content="#172554">
+    {% include "includes/pwa_head.html" %}
     <meta name="description" content="سامانه مشاوره و پشتیبانی تحصیلی">
     <link rel="icon" type="image/png" href="{% static 'images/fanous-logo.png' %}">
 
@@ -456,6 +457,7 @@
                                 </div>
                                 {% endfor %}
                             </div>
+                            {% include "includes/pwa_controls.html" %}
                             <div class="grid grid-cols-2 gap-2 border-t border-slate-100 p-2">
                                 <a href="{% url 'news_module:article_list' %}" class="rounded-xl bg-blue-50 px-3 py-2 text-center text-[10px] font-black text-blue-600">همه اخبار</a>
                                 <a href="{% url 'blog:post_list' %}" class="rounded-xl bg-violet-50 px-3 py-2 text-center text-[10px] font-black text-violet-600">مجله فانوس</a>
