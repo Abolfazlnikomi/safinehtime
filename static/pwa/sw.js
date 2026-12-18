@@ -18,11 +18,15 @@ const offlinePage = `<!doctype html>
         }
         main { width: min(100%, 28rem); }
         .lantern { display: block; width: min(100%, 21rem, 48svh); margin: auto; overflow: visible; }
-        .lamp { transform-origin: 150px 24px; animation: sway 6.4s ease-in-out infinite alternate; }
-        .flame, .core { transform-origin: 150px 194px; animation: flicker 1.37s ease-in-out infinite; }
+        .flame, .core { transform-origin: 150px 194px; animation: flicker 1.37s ease-in-out var(--delay, 0s) infinite; }
         .core { animation-duration: .83s; animation-direction: reverse; }
         .glow { animation: pulse 2.13s ease-in-out infinite; }
-        @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+        .spark { animation: rise 2s ease-out infinite; }
+        @keyframes rise {
+            0%, 100% { opacity: 0; }
+            25% { opacity: 1; }
+            100% { transform: translate(13px, -65px); }
+        }
         @keyframes flicker {
             0%, 100% { transform: skewX(-3deg); }
             17% { transform: skewX(5deg) scale(.94, 1.08); }
@@ -42,7 +46,7 @@ const offlinePage = `<!doctype html>
 </head>
 <body>
     <main>
-        <svg class="lantern" viewBox="0 0 300 288" fill="none" aria-hidden="true">
+        <svg class="lantern" viewBox="0 26 300 226" fill="none" aria-hidden="true">
             <defs>
                 <radialGradient id="light">
                     <stop stop-color="#fff6a0"/><stop offset=".22" stop-color="#ffab29" stop-opacity=".86"/>
@@ -60,16 +64,21 @@ const offlinePage = `<!doctype html>
                 <linearGradient id="fire" x2="0" y2="1">
                     <stop stop-color="#ff6a12"/><stop offset=".6" stop-color="#ffdc39"/><stop offset="1" stop-color="#fffdeb"/>
                 </linearGradient>
+                <g id="tongue">
+                    <path class="flame" d="M150 195C116 195 132 172 129 161Q137 165 138 174C138 151 161 146 151 119C178 147 148 158 166 173Q172 166 170 155C188 179 175 195 150 195Z" fill="url(#fire)"/>
+                    <path class="core" d="M150 195C127 193 151 174 153 157C151 174 175 192 150 195Z" fill="#fff7bc"/>
+                </g>
             </defs>
-            <g class="lamp">
-                <circle class="glow" cx="150" cy="166" r="148" fill="url(#light)"/>
+            <ellipse cx="150" cy="188" rx="133" ry="16" fill="#090d1f" opacity=".72"/>
+            <ellipse class="glow" cx="139" cy="199" rx="155" ry="39" fill="url(#light)"/>
+            <g transform="translate(150 124) rotate(-89) scale(.88) translate(-150 -145)">
                 <path d="M86 111C74 8 226 8 214 111" stroke="url(#brass)" stroke-width="5"/>
                 <circle cx="150" cy="66" r="11" stroke="url(#brass)" stroke-width="5"/>
-                <path d="M109 112C111 146 80 186 116 222H184C220 186 189 146 191 112Z" fill="url(#glass)" stroke="#ffda9a" stroke-opacity=".78" stroke-width="2"/>
-                <path d="M118 126C117 148 103 170 111 192M184 144Q195 177 187 192" stroke="#fff7dc" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>
-                <circle class="glow" cx="150" cy="173" r="74" fill="url(#light)"/>
-                <path class="flame" d="M150 195C123 190 137 166 146 153Q152 143 147 128C171 149 151 154 166 167Q168 163 168 158C181 186 161 195 150 195Z" fill="url(#fire)"/>
-                <path class="core" d="M150 195C133 189 149 173 151 158C152 174 171 188 150 195Z" fill="#fffde1"/>
+                <g fill="url(#glass)" stroke="#d6f4ff" stroke-linejoin="round">
+                    <path d="M109 112L118 141L138 132L130 158L154 146L169 164L174 137L194 152L191 112Z"/>
+                    <path d="M116 222Q94 198 100 169L121 184L117 169L143 200L160 179L167 192L198 166Q205 197 184 222Z"/>
+                    <path d="M154 146L152 132L139 113M152 132L173 119M143 200L136 207L142 218M167 192L183 197L187 212"/>
+                </g>
                 <path d="M150 200V190" stroke="#603121" stroke-width="4"/>
                 <g fill="url(#brass)" stroke="#542e22" stroke-width="1.5">
                     <path d="M115 222L125 206H175L185 222Z"/>
@@ -83,6 +92,27 @@ const offlinePage = `<!doctype html>
                 </g>
                 <path d="M126 90H174" stroke="#49281c" stroke-width="8" stroke-dasharray="4 7" />
                 <path d="M91 117H209M107 215H193M90 243H210" stroke="#ffdc88" stroke-width="2"/>
+            </g>
+            <ellipse class="glow" cx="122" cy="186" rx="119" ry="89" fill="url(#light)" opacity=".65"/>
+            <path d="M43 201Q63 193 91 195L141 185L184 197L226 201Q173 216 147 209L89 213Z" fill="#ff7616"/>
+            <g fill="#bbebff" fill-opacity=".36" stroke="#d7f7ff" stroke-linejoin="round">
+                <path d="M24 198L46 181L40 198Z M38 218L65 213L59 223Z M76 230L90 221L98 226Z"/>
+                <path d="M188 220L204 209L225 224Z M238 211L247 191L261 206Z M265 198L276 192L274 200Z"/>
+                <path d="M151 232L165 223L181 228Z M115 217L120 224L128 219Z"/>
+            </g>
+            <g transform="translate(0 204)">
+                <use href="#tongue" transform="translate(59 -3) scale(.52 .42) translate(-150 -194)"/>
+                <use href="#tongue" transform="translate(85 0) scale(-.83 .96) translate(-150 -194)" style="--delay:-.4s"/>
+                <use href="#tongue" transform="translate(111 4) scale(.82 .59) translate(-150 -194)" style="--delay:-.8s"/>
+                <use href="#tongue" transform="translate(140 1) scale(.98 .82) translate(-150 -194)" style="--delay:-.2s"/>
+                <use href="#tongue" transform="translate(168 3) scale(-.72 .44) translate(-150 -194)" style="--delay:-.6s"/>
+                <use href="#tongue" transform="translate(194 -1) scale(.68 .61) translate(-150 -194)" style="--delay:-1s"/>
+                <use href="#tongue" transform="translate(214 -2) scale(-.43 .27) translate(-150 -194)"/>
+            </g>
+            <g fill="#ffcc66">
+                <circle class="spark" cx="77" cy="141" r="1.6"/>
+                <circle class="spark" cx="152" cy="154" r="1.3" style="animation-delay:-.6s"/>
+                <circle class="spark" cx="187" cy="165" r="1.7" style="animation-delay:-1.4s"/>
             </g>
         </svg>
         <span class="badge">

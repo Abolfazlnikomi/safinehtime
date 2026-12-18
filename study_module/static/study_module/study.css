@@ -54,11 +54,12 @@
 .study-banner-compact { min-height: auto; padding: clamp(18px, 3vw, 32px); }
 .study-banner-compact h2 { font-size: clamp(1.35rem, 2.5vw, 1.9rem); }
 .study-widget .study-banner {
-  background: linear-gradient(115deg, #def8f3, #fafaff 48%, #efeaff);
-  border: 1px solid #e0dcf6;
-  box-shadow: 0 8px 24px #432b840d;
+  background: #fff;
+  border: 1px solid var(--study-line);
+  box-shadow: 0 8px 25px #2c186008;
   color: var(--study-ink);
 }
+.study-widget .study-banner::before { content: none; }
 .study-widget .study-kicker { background: #dcf7ee; border-color: #b8e8d8; color: #125b50; }
 .study-widget .study-banner p { color: #494160; font-size: 1rem; }
 .study-widget .study-button { flex-shrink: 0; max-width: 100%; box-shadow: 0 5px 14px #5530b923; }
