@@ -1,43 +1,88 @@
-const offlineFont = "/static/font/woff2/AriaWeb-Regular.woff2";
+const offlineFont = "/static/font/woff2/Vazirmatn.woff2";
 const offlineFontCache = "fanous-offline-font";
 const offlinePage = `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#151d38">
+    <meta name="theme-color" content="#10172b">
     <title>اتصال اینترنت قطع است | فانوس</title>
     <style>
-        @font-face { font-family: Aria; src: url("${offlineFont}") format("woff2"); font-display: swap; }
+        @font-face { font-family: Vazirmatn; src: url("${offlineFont}") format("woff2"); font-weight: 100 900; font-display: swap; }
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 1.25rem; font-family: Aria, Tahoma, sans-serif; color: #f8faff; background: radial-gradient(ellipse at 25% 18%, #493265, transparent 62%), radial-gradient(ellipse at 88% 84%, #195063, transparent 58%), #151d38; }
-        main { width: min(100%, 29rem); padding: clamp(1.5rem, 6vw, 2.75rem); border: 1px solid #ffffff29; border-radius: 2rem; background: #1a223ae8; box-shadow: 0 24px 75px #070c2566; text-align: center; }
-        .lantern { display: block; width: 10rem; max-width: 100%; height: auto; margin: 0 auto .75rem; }
-        .flame { transform-origin: 80px 110px; animation: flicker 5s ease-in-out infinite; }
-        .glow { animation: flicker 5s ease-in-out infinite; transform-origin: center; }
-        @keyframes flicker { 0%, 100% { opacity: .88; transform: scale(1); } 28%, 70% { opacity: 1; transform: scale(1.07); } 47% { opacity: .3; transform: scale(.8); } 54% { opacity: .08; transform: scale(.64); } }
-        .badge { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .78rem; border-radius: 999px; background: #ffc18419; color: #ffd4ac; font-size: .8rem; }
-        h1 { margin: 1rem 0 .6rem; font-size: clamp(1.35rem, 5vw, 1.85rem); }
-        p { margin: 0; color: #c8d4eb; line-height: 1.9; }
-        button { margin-top: 1.6rem; min-height: 46px; border: 0; border-radius: .9rem; padding: .6rem 1.3rem; background: linear-gradient(110deg, #a6e8e5, #c7caff); color: #19213d; font: inherit; font-weight: bold; cursor: pointer; }
-        button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-        @media (prefers-reduced-motion: reduce) { .flame, .glow { animation: none; } }
+        body {
+            margin: 0; min-height: 100vh; min-height: 100svh; padding: 1rem;
+            display: grid; place-items: center; text-align: center;
+            font-family: Vazirmatn, Tahoma, sans-serif; color: #fff9ee;
+            background: radial-gradient(ellipse at 50% 30%, #2d3853, #10172b 68%);
+        }
+        main { width: min(100%, 28rem); }
+        .lantern { display: block; width: min(100%, 21rem, 48svh); margin: auto; overflow: visible; }
+        .lamp { transform-origin: 150px 24px; animation: sway 6.4s ease-in-out infinite alternate; }
+        .flame, .core { transform-origin: 150px 194px; animation: flicker 1.37s ease-in-out infinite; }
+        .core { animation-duration: .83s; animation-direction: reverse; }
+        .glow { animation: pulse 2.13s ease-in-out infinite; }
+        @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+        @keyframes flicker {
+            0%, 100% { transform: skewX(-3deg); }
+            17% { transform: skewX(5deg) scale(.94, 1.08); }
+            34% { transform: skewX(2deg) scale(1.05, .94); }
+            59% { transform: skewX(-7deg) scale(.92, 1.12); }
+            73% { transform: skewX(-4deg) scale(1, .98); }
+            86% { transform: skewX(1deg) scale(1.07, .91); }
+        }
+        @keyframes pulse { 0%, 100% { opacity: .91; } 23%, 68% { opacity: 1; } 46% { opacity: .76; } 84% { opacity: .84; } }
+        @media (prefers-reduced-motion: reduce) { .lantern * { animation: none; } }
+        .badge { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem; border-radius: 2rem; background: #ffbc6717; color: #ffd899; font-size: .875rem; font-weight: 600; }
+        h1 { margin: .85rem 0 .5rem; font-size: clamp(1.35rem, 5.4vw, 2rem); font-weight: 800; line-height: 1.6; }
+        p { max-width: 21rem; margin: auto; color: #d0d9ee; line-height: 2; text-wrap: balance; }
+        button { margin-top: 1.5rem; min-height: 48px; border: 0; border-radius: 1rem; padding: .65rem 2rem; background: linear-gradient(115deg, #ffe5ae, #ffbd68); color: #352312; font: inherit; font-weight: 750; cursor: pointer; }
+        button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
     </style>
 </head>
 <body>
     <main>
-        <svg class="lantern" viewBox="0 0 160 150" fill="none" aria-hidden="true">
+        <svg class="lantern" viewBox="0 0 300 288" fill="none" aria-hidden="true">
             <defs>
-                <radialGradient id="ember"><stop stop-color="#ffad66" stop-opacity=".7"/><stop offset="1" stop-color="#ff7967" stop-opacity="0"/></radialGradient>
-                <linearGradient id="fire" x1="60" y1="108" x2="96" y2="53" gradientUnits="userSpaceOnUse"><stop stop-color="#ff775e"/><stop offset="1" stop-color="#ffe69c"/></linearGradient>
-                <linearGradient id="frame" x1="44" y1="27" x2="116" y2="128" gradientUnits="userSpaceOnUse"><stop stop-color="#939def"/><stop offset="1" stop-color="#6fc4ce"/></linearGradient>
+                <radialGradient id="light">
+                    <stop stop-color="#fff6a0"/><stop offset=".22" stop-color="#ffab29" stop-opacity=".86"/>
+                    <stop offset=".53" stop-color="#ff781e" stop-opacity=".31"/><stop offset="1" stop-color="#ff7512" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="brass">
+                    <stop stop-color="#492824"/><stop offset=".1" stop-color="#b46734"/><stop offset=".26" stop-color="#ffe3a2"/>
+                    <stop offset=".4" stop-color="#cb8443"/><stop offset=".72" stop-color="#663225"/>
+                    <stop offset=".91" stop-color="#e59d54"/><stop offset="1" stop-color="#693724"/>
+                </linearGradient>
+                <linearGradient id="glass">
+                    <stop stop-color="#ffb55c" stop-opacity=".55"/><stop offset=".18" stop-color="#ffecd4" stop-opacity=".12"/>
+                    <stop offset=".7" stop-color="#ff9e24" stop-opacity=".06"/><stop offset="1" stop-color="#ffdf94" stop-opacity=".48"/>
+                </linearGradient>
+                <linearGradient id="fire" x2="0" y2="1">
+                    <stop stop-color="#ff6a12"/><stop offset=".6" stop-color="#ffdc39"/><stop offset="1" stop-color="#fffdeb"/>
+                </linearGradient>
             </defs>
-            <circle class="glow" cx="80" cy="78" r="72" fill="url(#ember)"/>
-            <rect x="47" y="41" width="66" height="80" rx="20" fill="#202b47" fill-opacity=".6" stroke="url(#frame)" stroke-width="3"/>
-            <path d="M70 40v-8a10 10 0 0 1 20 0v8M45 43h70M44 122h72" stroke="url(#frame)" stroke-width="4" stroke-linecap="round"/>
-            <g class="flame">
-                <path d="M80 110c-12 0-20-8-20-19 0-10 7-15 9-24 4 3 6 7 7 10 7-9 9-15 7-24 12 10 18 22 18 36 0 13-9 21-21 21Z" fill="url(#fire)"/>
-                <path d="M81 106c-6 0-10-4-10-10 0-5 5-9 9-16 1 5 11 8 11 16 0 6-4 10-10 10Z" fill="#fff2bd"/>
+            <g class="lamp">
+                <circle class="glow" cx="150" cy="166" r="148" fill="url(#light)"/>
+                <path d="M86 111C74 8 226 8 214 111" stroke="url(#brass)" stroke-width="5"/>
+                <circle cx="150" cy="66" r="11" stroke="url(#brass)" stroke-width="5"/>
+                <path d="M109 112C111 146 80 186 116 222H184C220 186 189 146 191 112Z" fill="url(#glass)" stroke="#ffda9a" stroke-opacity=".78" stroke-width="2"/>
+                <path d="M118 126C117 148 103 170 111 192M184 144Q195 177 187 192" stroke="#fff7dc" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>
+                <circle class="glow" cx="150" cy="173" r="74" fill="url(#light)"/>
+                <path class="flame" d="M150 195C123 190 137 166 146 153Q152 143 147 128C171 149 151 154 166 167Q168 163 168 158C181 186 161 195 150 195Z" fill="url(#fire)"/>
+                <path class="core" d="M150 195C133 189 149 173 151 158C152 174 171 188 150 195Z" fill="#fffde1"/>
+                <path d="M150 200V190" stroke="#603121" stroke-width="4"/>
+                <g fill="url(#brass)" stroke="#542e22" stroke-width="1.5">
+                    <path d="M115 222L125 206H175L185 222Z"/>
+                    <rect x="132" y="197" width="36" height="10" rx="4"/>
+                    <path d="M97 225Q69 210 76 165L82 108H95L88 169Q84 201 112 220ZM203 225Q231 210 224 165L218 108H205L212 169Q216 201 188 220Z"/>
+                    <path d="M83 108Q113 101 122 79Q150 69 178 79Q187 101 217 108Z"/>
+                    <rect x="78" y="105" width="144" height="12" rx="6"/>
+                    <path d="M99 219H201Q202 235 214 245H86Q98 235 99 219Z"/>
+                    <rect x="91" y="215" width="118" height="10" rx="5"/>
+                    <rect x="81" y="242" width="138" height="12" rx="6"/>
+                </g>
+                <path d="M126 90H174" stroke="#49281c" stroke-width="8" stroke-dasharray="4 7" />
+                <path d="M91 117H209M107 215H193M90 243H210" stroke="#ffdc88" stroke-width="2"/>
             </g>
         </svg>
         <span class="badge">
