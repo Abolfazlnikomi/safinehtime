@@ -14,7 +14,7 @@
     <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><strong>{{ students.paginator.count }}</strong><span>دانش‌آموز در فهرست</span></div>
   </header>
   <section class="study-directory" aria-labelledby="study-directory-title">
-    <header class="study-report-header"><div><h2 id="study-directory-title">فهرست دانش‌آموزان</h2><p>برای بررسی جزئیات، دانش‌آموز موردنظر را انتخاب کنید.</p></div></header>
+    <header class="study-report-header"><div><h2 id="study-directory-title">فهرست دانش‌آموزان</h2><p>برای بررسی جزئیات، دانش‌آموز موردنظر را انتخاب کنید.</p></div><span class="study-directory-count">{{ students.paginator.count }} دانش‌آموز{% if query %} در نتایج جست‌وجو{% endif %}</span></header>
     <form method="get" class="study-search" role="search">
       <label class="study-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" aria-label="جست‌وجوی دانش‌آموز" placeholder="جست‌وجوی نام، پایه یا رشته"></label>
       {% if query %}<a class="study-clear" href="{% url 'study_module:reports' %}" aria-label="پاک کردن جست‌وجو"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>{% endif %}
