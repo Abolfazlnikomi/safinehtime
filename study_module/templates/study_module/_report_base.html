@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'study_module/study.css' %}">
+  <style id="study-staff-report-theme">{% include "study_module/_report_theme.css" %}</style>
+{% endblock %}

@@ -28,9 +28,16 @@ class CounselingFlowTests(TestCase):
         StudySession.objects.create(student=self.student_user, subject="Math", duration_minutes=75, studied_on=timezone.localdate())
         url = reverse("study_module:report_detail", args=[self.student.pk])
         other_url = reverse("study_module:report_detail", args=[self.other_student.pk])
+        directory_url = reverse("study_module:reports")
         for actor in (self.admin_user, self.trustee, self.consultant):
             self.client.force_login(actor)
-            self.assertEqual(self.client.get(url).status_code, 200)
+            with self.subTest(role=actor.role):
+                for report_url in (directory_url, url):
+                    report = self.client.get(report_url)
+                    self.assertContains(report, 'id="study-staff-report-theme"')
+                    self.assertContains(report, 'class="study-ui study-page study-staff-report')
+                    self.assertContains(report, "color-scheme: light;")
+                self.assertContains(self.client.get(directory_url), f'href="{url}"')
             response = self.client.get(url, {"export": "xlsx"})
             self.assertEqual(response.status_code, 200)
             with ZipFile(BytesIO(response.content)) as workbook:
