@@ -1,13 +1,28 @@
 <section id="dashboard-study" class="study-ui study-widget" aria-labelledby="dashboard-study-heading">
   <header class="study-banner study-banner-compact">
+    <span class="study-widget-emblem" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
     <div class="study-banner-copy">
       <span class="study-kicker"><i class="fa-solid fa-bolt" aria-hidden="true"></i> گزارش شخصی · {{ study_summary.period }}</span>
       <h2 id="dashboard-study-heading">مطالعه من</h2>
-      <p>{% if study_summary.rows %}{{ study_summary.total }} مطالعه در {{ study_summary.session_count }} جلسه{% else %}اولین جلسه‌ات رو ثبت کن تا نمودار مطالعه‌ات شکل بگیره.{% endif %}</p>
+      <p>{% if study_summary.rows %}مسیر مطالعه‌ات را دنبال کن و برای قدم بعدی برنامه بریز.{% else %}اولین جلسه‌ات رو ثبت کن تا نمودار مطالعه‌ات شکل بگیره.{% endif %}</p>
     </div>
     <a class="study-button" href="{% url 'study_module:index' %}">
       {% if study_summary.rows %}گزارش کامل و ثبت جلسه{% else %}ثبت اولین جلسه{% endif %} <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
     </a>
   </header>
+  <dl class="study-widget-metrics">
+    <div>
+      <dt><span class="study-metric-icon" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>مجموع زمان مطالعه</dt>
+      <dd>{{ study_summary.total }}</dd>
+    </div>
+    <div>
+      <dt><span class="study-metric-icon" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></span>جلسه‌های مطالعه</dt>
+      <dd>{{ study_summary.session_count }}</dd>
+    </div>
+    <div>
+      <dt><span class="study-metric-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>درس‌های مطالعه شده</dt>
+      <dd>{{ study_summary.subject_count }}</dd>
+    </div>
+  </dl>
   {% include "study_module/_charts.html" %}
 </section>
