@@ -1,14 +1,43 @@
 {% extends "base.html" %}
+{% load static %}
+{% block title %}گزارش مطالعه دانش‌آموزان | فانوس{% endblock %}
 {% block page_title %}گزارش مطالعه دانش‌آموزان{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}"><link rel="stylesheet" href="{% static 'study_module/reports.css' %}">{% endblock %}
 {% block content %}
-<div class="space-y-5">
-  <header class="rounded-3xl bg-indigo-900 p-7 text-white"><h1 class="text-2xl font-black">مطالعه دانش‌آموزان</h1><p class="mt-2 text-sm">گزارش جداگانه و خروجی اکسل هر دانش‌آموز</p></header>
-  <form method="get" class="flex gap-2 rounded-2xl bg-white p-4"><input name="q" value="{{ query }}" class="min-w-0 flex-1 rounded-xl border p-3" placeholder="جست‌وجوی نام، پایه یا رشته"><button class="rounded-xl bg-indigo-700 px-4 text-white">جست‌وجو</button></form>
-  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-  {% for student in students %}
-    <article class="rounded-2xl bg-white p-5 shadow-sm"><h2 class="font-black">{{ student.user.get_full_name|default:student.user.username }}</h2><p class="my-2 text-xs text-slate-500">{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p><a class="font-bold text-indigo-700" href="{% url 'study_module:report_detail' student.pk %}">مشاهده گزارش <i class="fa-solid fa-chart-simple"></i></a></article>
-  {% empty %}<p class="p-5">دانش‌آموزی در محدوده شما یافت نشد.</p>{% endfor %}
-  </div>
-  <nav class="flex gap-4">{% if students.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ students.previous_page_number }}">قبلی</a>{% endif %}<span>{{ students.number }} / {{ students.paginator.num_pages }}</span>{% if students.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ students.next_page_number }}">بعدی</a>{% endif %}</nav>
+<div class="study-ui study-page study-glass">
+  <header class="study-banner study-glass-hero">
+    <div class="study-banner-copy">
+      <span class="study-kicker"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> مرکز تحلیل مطالعه</span>
+      <h1>مطالعه دانش‌آموزان</h1>
+      <p>زمان مطالعه، عملکرد هر درس و گزارش اختصاصی دانش‌آموزان را بررسی کنید.</p>
+    </div>
+    <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><strong>{{ students.paginator.count }}</strong><span>دانش‌آموز در فهرست</span></div>
+  </header>
+  <section class="study-directory" aria-labelledby="study-directory-title">
+    <header class="study-report-header"><div><h2 id="study-directory-title">فهرست دانش‌آموزان</h2><p>برای بررسی جزئیات، دانش‌آموز موردنظر را انتخاب کنید.</p></div></header>
+    <form method="get" class="study-search" role="search">
+      <label class="study-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" aria-label="جست‌وجوی دانش‌آموز" placeholder="جست‌وجوی نام، پایه یا رشته"></label>
+      {% if query %}<a class="study-clear" href="{% url 'study_module:reports' %}" aria-label="پاک کردن جست‌وجو"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>{% endif %}
+      <button class="study-button study-neon-button" type="submit">جست‌وجو</button>
+    </form>
+    <div class="study-student-grid">
+      {% for student in students %}
+      <a class="study-student-card" href="{% url 'study_module:report_detail' student.pk %}">
+        <div class="study-student-top"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><div class="study-student-name"><small>دانش‌آموز</small><h3>{{ student.user.get_full_name|default:student.user.username }}</h3></div></div>
+        <div class="study-student-meta"><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ student.province }}</span><span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> {{ student.field.grade.title }} · {{ student.field.title }}</span></div>
+        <div class="study-student-footer"><span><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> مشاهده گزارش</span><span class="study-arrow"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></span></div>
+      </a>
+      {% empty %}
+      <div class="study-glass-empty"><span class="study-glass-symbol"><i class="fa-solid fa-users-slash" aria-hidden="true"></i></span><h3>دانش‌آموزی یافت نشد</h3><p>دانش‌آموزی مطابق جست‌وجو در محدوده شما وجود ندارد.</p>{% if query %}<a class="study-button study-neon-button" href="{% url 'study_module:reports' %}">نمایش همه دانش‌آموزان</a>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% if students.has_other_pages %}
+    <nav class="study-pagination" aria-label="صفحه‌های دانش‌آموزان">
+      {% if students.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ students.previous_page_number }}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> قبلی</a>{% endif %}
+      <span>صفحه {{ students.number }} از {{ students.paginator.num_pages }}</span>
+      {% if students.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ students.next_page_number }}">بعدی <i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

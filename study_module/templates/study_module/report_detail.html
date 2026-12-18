@@ -1,15 +1,50 @@
-{% extends "base.html" %}{% load static shamsi %}
+{% extends "base.html" %}
+{% load static shamsi %}
+{% block title %}جزئیات گزارش مطالعه | فانوس{% endblock %}
 {% block page_title %}گزارش مطالعه{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}"><link rel="stylesheet" href="{% static 'study_module/reports.css' %}">{% endblock %}
 {% block content %}
-<div class="study-ui study-page">
-  <header class="study-banner"><div class="study-banner-copy"><h1>{{ student.user.get_full_name|default:student.user.username }}</h1><p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p><a class="study-button study-button-light" href="?period={{ period }}&amp;export=xlsx"><i class="fa-solid fa-file-excel"></i> دانلود اکسل گزارش</a> <a class="study-button study-button-light" href="{% url 'study_module:reports' %}">بازگشت به دانش‌آموزان</a></div></header>
-  <section class="study-reports"><header class="study-report-header"><h2>خلاصه مطالعه</h2><nav class="study-periods">{% for key,label in periods.items %}<a href="?period={{ key }}" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav></header>
-    <dl class="study-stats"><div><dt>زمان مطالعه</dt><dd>{{ study_summary.total }}</dd></div><div><dt>درس‌ها</dt><dd>{{ study_summary.subject_count }}</dd></div><div><dt>جلسه‌ها</dt><dd>{{ study_summary.session_count }}</dd></div></dl>
+<div class="study-ui study-page study-glass study-detail">
+  <a class="study-back" href="{% url 'study_module:reports' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به دانش‌آموزان</a>
+  <header class="study-banner study-glass-hero">
+    <div class="study-banner-copy">
+      <span class="study-kicker"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> گزارش اختصاصی مطالعه</span>
+      <h1>{{ student.user.get_full_name|default:student.user.username }}</h1>
+      <p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p>
+      <a class="study-button study-neon-button" href="?period={{ period }}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>
+    </div>
+    <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><span>گزارش دانش‌آموز</span></div>
+  </header>
+  <section class="study-reports" aria-labelledby="study-summary-title">
+    <header class="study-report-header">
+      <div><h2 id="study-summary-title">خلاصه مطالعه</h2><p>نمای کلی فعالیت · {{ study_summary.period }}</p></div>
+      <nav class="study-periods" aria-label="بازه گزارش مطالعه">{% for key,label in periods.items %}<a href="?period={{ key }}" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    </header>
+    <dl class="study-stats">
+      <div><dt><i class="fa-regular fa-clock" aria-hidden="true"></i> زمان مطالعه</dt><dd>{{ study_summary.total }}</dd></div>
+      <div><dt><i class="fa-solid fa-book-open" aria-hidden="true"></i> تعداد درس‌ها</dt><dd>{{ study_summary.subject_count }}</dd></div>
+      <div><dt><i class="fa-solid fa-layer-group" aria-hidden="true"></i> تعداد جلسه‌ها</dt><dd>{{ study_summary.session_count }}</dd></div>
+    </dl>
     {% include "study_module/_charts.html" %}
   </section>
-  <section class="study-card study-history"><h2 class="font-black mb-3">جلسه‌های بازه انتخابی</h2><ul class="study-session-list">{% for session in history %}<li><div><strong>{{ session.subject }}</strong><p>{{ session.studied_on|shamsi:"%Y/%m/%d" }}</p></div><span>{{ session.duration_label }}</span></li>{% empty %}<li>در این بازه جلسه‌ای ثبت نشده است.</li>{% endfor %}</ul>
-    <nav class="study-pagination">{% if history.has_previous %}<a href="?period={{ period }}&amp;page={{ history.previous_page_number }}">قبلی</a>{% endif %}{% if history.has_next %}<a href="?period={{ period }}&amp;page={{ history.next_page_number }}">بعدی</a>{% endif %}</nav>
+  <section class="study-card study-history" aria-labelledby="study-sessions-title">
+    <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">جلسه‌های بازه انتخابی</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
+    {% if history.object_list %}
+    <ul class="study-session-list">
+      {% for session in history %}
+      <li><div class="study-session-title"><span class="study-icon"><i class="fa-solid fa-book" aria-hidden="true"></i></span><div><strong>{{ session.subject }}</strong><time datetime="{{ session.studied_on|date:'Y-m-d' }}">{{ session.studied_on|shamsi:"%Y/%m/%d" }}</time></div></div><span class="study-duration"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ session.duration_label }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="study-glass-empty"><span class="study-glass-symbol"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span><p>در این بازه جلسه‌ای ثبت نشده است.</p></div>
+    {% endif %}
+    {% if history.has_other_pages %}
+    <nav class="study-pagination" aria-label="صفحه‌های جلسه‌های مطالعه">
+      {% if history.has_previous %}<a href="?period={{ period }}&amp;page={{ history.previous_page_number }}">قبلی</a>{% endif %}
+      <span>صفحه {{ history.number }} از {{ history.paginator.num_pages }}</span>
+      {% if history.has_next %}<a href="?period={{ period }}&amp;page={{ history.next_page_number }}">بعدی</a>{% endif %}
+    </nav>
+    {% endif %}
   </section>
 </div>
 {% endblock %}
