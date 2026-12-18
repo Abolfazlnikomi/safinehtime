@@ -156,7 +156,36 @@ body{background:radial-gradient(circle at 16% 8%,rgba(14,165,233,.07),transparen
 @keyframes fanous-float{50%{transform:translate3d(18px,12px,0) scale(1.08)}}@keyframes fanous-beacon{50%{transform:scale(1.16);opacity:.05}}@keyframes fanous-pulse{50%{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
 @media(max-width:1023px){.app-sidebar{transform:translateX(105%)!important}.app-sidebar.is-open{transform:none!important}.main-wrapper{margin-right:0!important}}
 @media(prefers-reduced-motion:reduce){.fanous-brand::before,.fanous-logo::after,.fanous-status i{animation:none}.sidebar-link,.sidebar-icon,.fanous-notification-button{transition:none}}
-.fanous-notifications { z-index: 70; }
+.fanous-notification-anchor { position: relative; }
+.fanous-notifications {
+  z-index: 70;
+  max-height: calc(100vh - 7rem);
+  max-height: calc(100dvh - 7rem - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.fanous-notification-head { gap: .5rem; }
+.fanous-notification-head [data-notification-summary] { flex-shrink: 0; }
+.fanous-notifications button { min-height: 44px; }
+.fanous-notifications button:disabled { opacity: .6; }
+@media (max-width: 640px), (max-height: 540px) {
+  .fanous-notification-anchor { position: static; }
+  .fanous-topbar .fanous-notifications {
+    inset: calc(100% + .25rem) .75rem auto;
+    width: auto;
+    max-width: 24rem;
+    margin-inline-start: auto;
+    max-height: calc(100vh - 100% - 1rem);
+    max-height: calc(100dvh - 100% - 1rem - env(safe-area-inset-bottom));
+    border-radius: 1rem;
+  }
+  .fanous-notifications #notification-items { max-height: none; overflow: visible; }
+  .fanous-notification-item { padding: .75rem; gap: .6rem; }
+  .fanous-notification-item small { font-size: .75rem; line-height: 1.7; }
+  .fanous-notifications [data-pwa-controls] { background: #f8fafc; }
+  .fanous-notifications button { flex: 1 1 auto; }
+}
 .notification-symbol.classroom { background: #e0f2fe; color: #0284c7; }
 .notification-symbol.quiz { background: #ede9fe; color: #7c3aed; }
 #fanous-event-toasts { position: fixed; bottom: 24px; inset-inline-end: 24px; z-index: 100; display: grid; gap: 12px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }

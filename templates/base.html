@@ -69,7 +69,7 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
-    <link rel="stylesheet" href="{% static 'css/fanous-shell.css' %}">
+    <link rel="stylesheet" href="{% static 'css/fanous-shell.css' %}?v=3">
 
     <style>
         :root {
@@ -437,7 +437,7 @@
                     </div>
 
                     <!-- Notifications -->
-                    <div class="relative">
+                    <div class="fanous-notification-anchor">
                         <button id="notification-toggle" type="button"
                                 data-read-url="{% url 'notifications_read' %}"
                                 data-feed-url="{% url 'notifications_feed' %}"

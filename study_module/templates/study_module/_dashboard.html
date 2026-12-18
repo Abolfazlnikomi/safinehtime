@@ -4,12 +4,13 @@
     <div class="study-banner-copy">
       <span class="study-kicker"><i class="fa-solid fa-bolt" aria-hidden="true"></i> گزارش شخصی · {{ study_summary.period }}</span>
       <h2 id="dashboard-study-heading">مطالعه من</h2>
-      <p>{% if study_summary.rows %}مسیر مطالعه‌ات را دنبال کن و برای قدم بعدی برنامه بریز.{% else %}اولین جلسه‌ات رو ثبت کن تا نمودار مطالعه‌ات شکل بگیره.{% endif %}</p>
+      {% if not study_summary.rows %}<p>در این بازه جلسه‌ای ثبت نشده. با ثبت مطالعه، نمودار درس‌ها اینجا نمایش داده می‌شود.</p>{% endif %}
     </div>
     <a class="study-button" href="{% url 'study_module:index' %}">
-      {% if study_summary.rows %}گزارش کامل و ثبت جلسه{% else %}ثبت اولین جلسه{% endif %} <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      {% if study_summary.rows %}گزارش کامل و ثبت جلسه{% else %}ثبت جلسهٔ مطالعه{% endif %} <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
     </a>
   </header>
+  {% if study_summary.rows %}
   <dl class="study-widget-metrics">
     <div>
       <dt><span class="study-metric-icon" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>مجموع زمان مطالعه</dt>
@@ -25,4 +26,5 @@
     </div>
   </dl>
   {% include "study_module/_charts.html" %}
+  {% endif %}
 </section>

@@ -143,6 +143,7 @@
 }
 
 .study-widget {
+  grid-template-columns: minmax(0, 1fr);
   container-type: inline-size;
   position: relative;
   padding: clamp(14px, 2.5vw, 28px);
@@ -163,6 +164,7 @@
   color: var(--study-ink);
 }
 .study-widget .study-banner::before { content: none; }
+.study-widget .study-banner:only-child { padding-bottom: 0; border-bottom: none; }
 .study-widget-emblem {
   display: grid;
   place-items: center;
@@ -181,6 +183,7 @@
 .study-widget .study-kicker { background: #f1edff; border-color: #dfd4ff; color: #6136bb; }
 .study-widget .study-banner p { color: var(--study-muted); font-size: .85rem; }
 .study-widget .study-button {
+  color: #fff;
   flex-shrink: 0;
   max-width: 100%;
   min-height: 46px;
@@ -234,6 +237,8 @@
 .study-widget .study-icon-purple { box-shadow: 0 0 14px #aa78ff45; }
 .study-widget .study-icon-mint { box-shadow: 0 0 14px #36cfae45; }
 .study-widget .study-bars-scroll { padding: 10px 5px; }
+.study-widget .study-bars { justify-content: center; }
+.study-widget .study-bars li { grid-template-columns: minmax(0, 1fr); }
 .study-widget .study-bar-track {
   height: 142px;
   overflow: visible;
@@ -265,10 +270,15 @@
   .study-widget-metrics > div { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 12px 8px; justify-items: start; }
   .study-metric-icon { position: static; transform: none; width: 34px; height: 34px; margin-bottom: 9px; }
 }
-@container (max-width: 330px) {
-  .study-widget-metrics { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .study-widget-metrics > div { padding: 10px; padding-inline-start: 55px; }
-  .study-metric-icon { position: absolute; inset-inline-start: 10px; transform: translateY(-50%); margin: 0; }
+@container (max-width: 460px) {
+  .study-widget .study-banner { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .study-widget .study-button { grid-column: 1 / -1; }
+  .study-widget-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .study-widget-metrics > div { padding: 12px; }
+  .study-widget-metrics > div:first-child { grid-column: 1 / -1; }
+  .study-widget-metrics dt { display: flex; align-items: center; gap: 6px; }
+  .study-metric-icon { flex: 0 0 28px; height: 28px; margin: 0; border-radius: 9px; }
+  .study-widget .study-legend { flex-basis: 100%; }
   .study-widget-emblem { flex-basis: 44px; width: 44px; border-radius: 14px; font-size: 1.15rem; }
 }
 @media (prefers-reduced-motion: reduce) {
