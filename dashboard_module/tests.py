@@ -36,8 +36,15 @@ class WebPushTests(TestCase):
         self.assertEqual(manifest["start_url"], "/dashboard/")
         worker = self.client.get(reverse("pwa_worker"))
         self.assertEqual(worker["Service-Worker-Allowed"], "/")
-        self.assertIn(b"showNotification", b"".join(worker.streaming_content))
-        self.assertContains(self.client.get(reverse("dashboard")), "data-pwa-enable")
+        worker_script = b"".join(worker.streaming_content)
+        self.assertIn(b"showNotification", worker_script)
+        self.assertIn(b"@keyframes flicker", worker_script)
+        self.assertIn("اتصال اینترنت برقرار نیست".encode(), worker_script)
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, "data-pwa-enable")
+        self.assertContains(dashboard, "data-pwa-invite hidden")
+        self.assertContains(dashboard, 'aria-label="بستن منو"')
+        self.assertContains(dashboard, 'aria-controls="sidebar"')
 
     def test_public_key_config_requires_authentication(self):
         from .models import PushKey

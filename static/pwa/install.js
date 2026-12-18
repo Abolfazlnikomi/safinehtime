@@ -10,7 +10,23 @@
     registration.catch(() => {});
     const csrf = () => decodeURIComponent((document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/) || [])[1] || "");
     const pushSupported = secure && "PushManager" in window && "Notification" in window;
-    const status = (element, message) => { element.querySelector("[data-pwa-status]").textContent = message; };
+    const invite = document.querySelector("[data-pwa-invite]");
+    const inviteEnable = invite?.querySelector("[data-pwa-invite-enable]");
+    const inviteStatus = invite?.querySelector("[data-pwa-invite-status]");
+    const inviteKey = "fanous-push-invite-dismissed";
+    const inviteDismissed = () => {
+        try { return localStorage.getItem(inviteKey) === "1"; } catch { return false; }
+    };
+    const dismissInvite = () => {
+        if (!invite) return;
+        invite.hidden = true;
+        try { localStorage.setItem(inviteKey, "1"); } catch {}
+    };
+    invite?.querySelector("[data-pwa-invite-dismiss]").addEventListener("click", dismissInvite);
+    const status = (element, message) => {
+        element.querySelector("[data-pwa-status]").textContent = message;
+        if (invite && !invite.hidden) inviteStatus.textContent = message;
+    };
     function refreshInstall() {
         controls.forEach(element => { element.querySelector("[data-pwa-install]").hidden = standalone(); });
     }
@@ -68,8 +84,10 @@
                 status(element, "ثبت اعلان کامل نشد؛ دوباره تلاش کن.");
             }
         };
-        enable.addEventListener("click", async () => {
+        const enableNotifications = async () => {
+            if (enable.disabled) return;
             enable.disabled = true;
+            if (inviteEnable) inviteEnable.disabled = true;
             try {
                 if (await Notification.requestPermission() !== "granted") {
                     status(element, "برای دریافت اعلان باید اجازه نمایش اعلان را بدهی.");
@@ -85,10 +103,19 @@
                 const subscription = existing || await worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes});
                 await save(subscription.toJSON());
                 await refresh();
+                dismissInvite();
             } catch {
                 status(element, "فعال‌سازی اعلان ناموفق بود. اتصال اینترنت و اجازه مرورگر را بررسی کن.");
-            } finally { enable.disabled = false; }
-        });
+            } finally {
+                enable.disabled = false;
+                if (inviteEnable) inviteEnable.disabled = Notification.permission === "denied";
+            }
+        };
+        enable.addEventListener("click", enableNotifications);
+        if (pushSupported && invite && Notification.permission === "default" && !inviteDismissed()) {
+            inviteEnable.addEventListener("click", enableNotifications);
+            invite.hidden = false;
+        }
         disable.addEventListener("click", async () => {
             try {
                 const worker = await registration;
