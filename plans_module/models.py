@@ -7,6 +7,14 @@ from auth_module.models import Student
 from users_module.models import Subject
 
 
+MINUTES_PER_DAY = 24 * 60
+
+
+def clock_label(minutes):
+    hours, remainder = divmod(minutes, 60)
+    return f"{hours:02d}:{remainder:02d}"
+
+
 class ActivityType(models.TextChoices):
     SUBJECT = "SUBJECT", "مطالعه درس"
     FREE = "FREE", "زمان آزاد"
@@ -30,6 +38,7 @@ class PlanEntry(models.Model):
         TUESDAY = 3, "سه‌شنبه"
         WEDNESDAY = 4, "چهارشنبه"
         THURSDAY = 5, "پنجشنبه"
+        FRIDAY = 6, "جمعه"
 
     class Color(models.TextChoices):
         BLUE = "blue", "آبی"
@@ -56,11 +65,11 @@ class PlanEntry(models.Model):
     title = models.CharField("عنوان", max_length=120, blank=True)
     scheduled_date = models.DateField("تاریخ اجرا", null=True, blank=True, db_index=True)
     weekday = models.PositiveSmallIntegerField("روز هفته", choices=Weekday.choices)
-    start_hour = models.PositiveSmallIntegerField(
-        "ساعت شروع", validators=[MinValueValidator(8), MaxValueValidator(23)]
+    start_minute = models.PositiveSmallIntegerField(
+        "دقیقهٔ شروع از ابتدای روز", validators=[MaxValueValidator(MINUTES_PER_DAY - 1)]
     )
-    end_hour = models.PositiveSmallIntegerField(
-        "ساعت پایان", validators=[MinValueValidator(9), MaxValueValidator(24)]
+    end_minute = models.PositiveSmallIntegerField(
+        "دقیقهٔ پایان از ابتدای روز", validators=[MinValueValidator(1), MaxValueValidator(MINUTES_PER_DAY)]
     )
     color = models.CharField("رنگ", max_length=12, choices=Color.choices, default=Color.BLUE)
     notes = models.TextField("یادداشت", blank=True, max_length=500)
@@ -78,24 +87,24 @@ class PlanEntry(models.Model):
     updated_at = models.DateTimeField("آخرین تغییر", auto_now=True)
 
     class Meta:
-        ordering = ["weekday", "start_hour", "end_hour"]
+        ordering = ["weekday", "start_minute", "end_minute"]
         verbose_name = "آیتم برنامه"
         verbose_name_plural = "آیتم‌های برنامه"
         indexes = [
-            models.Index(fields=["student", "scheduled_date", "start_hour"]),
+            models.Index(fields=["student", "scheduled_date", "start_minute"], name="plans_student_date_min_idx"),
             models.Index(fields=["assigned_by", "source"]),
         ]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(start_hour__gte=8, start_hour__lte=23),
-                name="plan_start_hour_between_8_23",
+                condition=models.Q(start_minute__gte=0, start_minute__lt=MINUTES_PER_DAY),
+                name="plan_start_minute_in_day",
             ),
             models.CheckConstraint(
-                condition=models.Q(end_hour__gte=9, end_hour__lte=24),
-                name="plan_end_hour_between_9_24",
+                condition=models.Q(end_minute__gte=1, end_minute__lte=MINUTES_PER_DAY),
+                name="plan_end_minute_in_day",
             ),
             models.CheckConstraint(
-                condition=models.Q(end_hour__gt=models.F("start_hour")),
+                condition=models.Q(end_minute__gt=models.F("start_minute")),
                 name="plan_end_after_start",
             ),
         ]
@@ -110,13 +119,21 @@ class PlanEntry(models.Model):
         return self.title or self.get_activity_type_display()
 
     @property
-    def duration(self):
-        return self.end_hour - self.start_hour
+    def duration_minutes(self):
+        return self.end_minute - self.start_minute
+
+    @property
+    def start_label(self):
+        return clock_label(self.start_minute)
+
+    @property
+    def end_label(self):
+        return clock_label(self.end_minute)
 
     def clean(self):
         super().clean()
-        if self.start_hour is not None and self.end_hour is not None and self.end_hour <= self.start_hour:
-            raise ValidationError({"end_hour": "ساعت پایان باید بعد از ساعت شروع باشد."})
+        if self.start_minute is not None and self.end_minute is not None and self.end_minute <= self.start_minute:
+            raise ValidationError({"end_minute": "ساعت پایان باید بعد از ساعت شروع باشد."})
         if self.activity_type == ActivityType.SUBJECT:
             if not self.subject_id:
                 raise ValidationError({"subject": "برای مطالعه درسی، انتخاب درس الزامی است."})
@@ -127,16 +144,14 @@ class PlanEntry(models.Model):
 
         if self.scheduled_date:
             self.weekday = (self.scheduled_date.weekday() + 2) % 7
-            if self.weekday == 6:
-                raise ValidationError({"scheduled_date": "برای جمعه امکان ثبت برنامه در جدول هفتگی وجود ندارد."})
 
-        if self.student_id and self.scheduled_date and self.start_hour is not None and self.end_hour is not None:
+        if self.student_id and self.scheduled_date and self.start_minute is not None and self.end_minute is not None:
             overlap = PlanEntry.objects.filter(
                 student_id=self.student_id,
                 scheduled_date=self.scheduled_date,
                 is_active=True,
-                start_hour__lt=self.end_hour,
-                end_hour__gt=self.start_hour,
+                start_minute__lt=self.end_minute,
+                end_minute__gt=self.start_minute,
             )
             if self.pk:
                 overlap = overlap.exclude(pk=self.pk)

@@ -10,14 +10,13 @@ from django.views.decorators.http import require_GET
 from auth_module.decorators import role_required
 from auth_module.models import Student, ProvinceTrustee
 from counseling_module.services import search_students
-from .services import period_sessions
 from .export import study_workbook
 
 from auth_module.models import UserRole
 
-from .forms import StudySessionForm
+from .forms import StudyReportDateForm, StudySessionForm
 from .models import StudySession
-from .services import DEFAULT_PERIOD, PERIODS, duration_label, study_summary, subject_colors
+from .services import DEFAULT_PERIOD, PERIODS, duration_label, period_sessions, study_summary, subject_colors
 
 
 def check_student(user):
@@ -55,16 +54,32 @@ def report_detail(request, student_id):
     period = request.GET.get("period", DEFAULT_PERIOD)
     if period not in PERIODS:
         period = DEFAULT_PERIOD
-    sessions = period_sessions(student.user, period)
-    if request.GET.get("export") == "xlsx":
-        response = HttpResponse(study_workbook(student, sessions, period), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        response["Content-Disposition"] = f'attachment; filename="study-{student.pk}-{period}.xlsx"'
+    date_form = StudyReportDateForm(
+        request.GET if "date" in request.GET else None,
+        initial={"date": timezone.localdate()},
+    )
+    selected_date = date_form.cleaned_data["date"] if date_form.is_valid() else None
+    sessions = period_sessions(student.user, period, selected_date=selected_date)
+    if request.GET.get("export") == "xlsx" and not date_form.errors:
+        response = HttpResponse(
+            study_workbook(student, sessions, period, selected_date=selected_date),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        filename_period = selected_date.isoformat() if selected_date else period
+        response["Content-Disposition"] = f'attachment; filename="study-{student.pk}-{filename_period}.xlsx"'
         return response
     history = Paginator(sessions, 25).get_page(request.GET.get("page"))
     for session in history:
         session.duration_label = duration_label(session.duration_minutes)
-    return render(request, "study_module/report_detail.html", {"student": student, "history": history,
-        "study_summary": study_summary(student.user, period), "period": period, "periods": PERIODS})
+    return render(request, "study_module/report_detail.html", {
+        "student": student,
+        "history": history,
+        "study_summary": study_summary(student.user, period, selected_date=selected_date),
+        "period": period,
+        "periods": PERIODS,
+        "date_form": date_form,
+        "selected_date": selected_date,
+    })
 
 
 @login_required

@@ -4,6 +4,19 @@ from django.utils import timezone
 from student_records.fields import ShamsiDateField
 
 
+class StudyReportDateForm(forms.Form):
+    date = ShamsiDateField(
+        label="تاریخ گزارش (شمسی)",
+        widget=forms.TextInput(attrs={"data-jdp": ""}),
+    )
+
+    def clean_date(self):
+        selected_date = self.cleaned_data["date"]
+        if selected_date > timezone.localdate():
+            raise forms.ValidationError("تاریخ گزارش نمی‌تواند در آینده باشد.")
+        return selected_date
+
+
 def duration_field(label, maximum):
     return forms.IntegerField(
         label=label, required=False, min_value=0, max_value=maximum,

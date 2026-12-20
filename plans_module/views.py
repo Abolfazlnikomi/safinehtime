@@ -17,7 +17,7 @@ from auth_module.decorators import role_required
 from auth_module.models import UserRole
 
 from .forms import PlanEntryForm, StaffPlanEntryForm
-from .models import ActivityType, PlanCompletion, PlanEntry, PlanSource
+from .models import MINUTES_PER_DAY, ActivityType, PlanCompletion, PlanEntry, PlanSource, clock_label
 from .services import (
     can_manage_entry,
     current_week_start,
@@ -47,8 +47,8 @@ def _entry_payload(cleaned, student, actor, batch_id=None, schedule=None):
         title=cleaned.get("title", ""),
         scheduled_date=schedule["scheduled_date"],
         weekday=(schedule["scheduled_date"].weekday() + 2) % 7,
-        start_hour=schedule["start_hour"],
-        end_hour=schedule["end_hour"],
+        start_minute=schedule["start_minute"],
+        end_minute=schedule["end_minute"],
         color=cleaned["color"],
         notes=cleaned.get("notes", ""),
         source=_source_for(actor),
@@ -82,7 +82,7 @@ def _board_context(student, week_start):
         PlanEntry.objects.filter(
             student=student,
             is_active=True,
-            scheduled_date__range=(week_start, week_start + timedelta(days=5)),
+            scheduled_date__range=(week_start, week_start + timedelta(days=6)),
         ).select_related(
             "subject", "assigned_by"
         )
@@ -93,14 +93,14 @@ def _board_context(student, week_start):
         )
     )
     grouped = defaultdict(list)
-    total_hours = 0
+    total_minutes = 0
     completed_count = 0
     for entry in entries:
-        entry.start_column = entry.start_hour - 8 + 2
-        entry.end_column = entry.end_hour - 8 + 2
+        entry.start_percent = f"{entry.start_minute / MINUTES_PER_DAY:.6%}"
+        entry.duration_percent = f"{entry.duration_minutes / MINUTES_PER_DAY:.6%}"
         entry.is_completed_this_week = entry.pk in completed_ids
         grouped[entry.weekday].append(entry)
-        total_hours += entry.duration
+        total_minutes += entry.duration_minutes
         completed_count += int(entry.is_completed_this_week)
 
     today = timezone.localdate()
@@ -122,7 +122,6 @@ def _board_context(student, week_start):
                 "is_friday": value == 6,
             }
         )
-    days = calendar_days[:6]
     first_jalali = jdatetime.date.fromgregorian(date=week_start)
     last_jalali = jdatetime.date.fromgregorian(date=week_start + timedelta(days=6))
     if first_jalali.month == last_jalali.month:
@@ -141,10 +140,9 @@ def _board_context(student, week_start):
             f"{last_jalali.day} {JALALI_MONTHS[last_jalali.month - 1]} {last_jalali.year}"
         )
     return {
-        "board_days": days,
+        "board_days": calendar_days,
         "calendar_days": calendar_days,
-        "hours": range(8, 25),
-        "slot_hours": range(8, 24),
+        "slot_hours": range(24),
         "week_start": week_start,
         "week_start_jalali": first_jalali.strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
         "week_month_title": month_title.translate(PERSIAN_DIGITS),
@@ -154,7 +152,7 @@ def _board_context(student, week_start):
         "next_week": (week_start + timedelta(days=7)).isoformat(),
         "current_week": current_week_start().isoformat(),
         "total_entries": len(entries),
-        "total_hours": total_hours,
+        "total_hours": clock_label(total_minutes).translate(PERSIAN_DIGITS),
         "completed_count": completed_count,
         "completion_percent": round(completed_count * 100 / len(entries)) if entries else 0,
     }
@@ -288,14 +286,14 @@ def plan_edit(request, pk):
         "subject": entry.subject_id,
         "title": entry.title,
         "scheduled_date": jdatetime.date.fromgregorian(date=entry.scheduled_date).strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
-        "start_hour": entry.start_hour,
-        "end_hour": entry.end_hour,
+        "start_minute": entry.start_label,
+        "end_minute": entry.end_label,
         "color": entry.color,
         "notes": entry.notes,
     }
     form = PlanEntryForm(request.POST or None, actor=request.user, subjects=subjects, initial=initial)
     if request.method == "POST" and form.is_valid():
-        for field in ("activity_type", "subject", "title", "scheduled_date", "start_hour", "end_hour", "color", "notes"):
+        for field in ("activity_type", "subject", "title", "scheduled_date", "start_minute", "end_minute", "color", "notes"):
             setattr(entry, field, form.cleaned_data.get(field))
         try:
             entry.full_clean()

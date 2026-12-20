@@ -101,8 +101,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const scheduleList = document.querySelector('[data-schedule-list]');
     const scheduleData = document.querySelector('[name="schedule_rows"]');
     const mainDate = document.querySelector('[name="scheduled_date"]');
-    const mainStart = document.querySelector('[name="start_hour"]');
-    const mainEnd = document.querySelector('[name="end_hour"]');
+    const mainStart = document.querySelector('[name="start_minute"]');
+    const mainEnd = document.querySelector('[name="end_minute"]');
     function syncSchedules() {
         if (!scheduleData || !scheduleList) return;
         scheduleData.value = JSON.stringify(Array.from(scheduleList.querySelectorAll('[data-schedule-row]')).map(row => ({date: row.querySelector('[data-row-date]').value, start: row.querySelector('[data-row-start]').value, end: row.querySelector('[data-row-end]').value})));
@@ -111,9 +111,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!scheduleList) return;
         const row = document.createElement('div');
         row.dataset.scheduleRow = '';
-        row.className = 'grid grid-cols-[1fr_100px_100px_38px] gap-2';
-        const hours = (from, to, selected) => Array.from({length: to - from + 1}, (_, i) => from + i).map(hour => `<option value="${hour}" ${String(hour) === String(selected) ? 'selected' : ''}>${String(hour).padStart(2, '0')}:00</option>`).join('');
-        row.innerHTML = `<input data-row-date data-jdp autocomplete="off" placeholder="۱۴۰۵/۰۷/۰۱" class="rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm" value="${values.date || mainDate?.value || ''}"><select data-row-start class="rounded-xl border border-indigo-100 bg-white px-2 text-sm">${hours(8, 23, values.start || mainStart?.value)}</select><select data-row-end class="rounded-xl border border-indigo-100 bg-white px-2 text-sm">${hours(9, 24, values.end || mainEnd?.value)}</select><button type="button" data-remove-schedule class="rounded-xl bg-rose-50 text-rose-500"><i class="fa-solid fa-xmark"></i></button>`;
+        row.className = 'grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_36px] gap-2';
+        row.innerHTML = '<input data-row-date data-jdp required dir="ltr" autocomplete="off" aria-label="تاریخ برنامه" placeholder="۱۴۰۵/۰۷/۰۱" class="min-w-0 rounded-xl border border-indigo-100 bg-white px-2 py-2 text-sm"><input data-row-start required dir="ltr" aria-label="ساعت شروع" placeholder="08:30" class="min-w-0 rounded-xl border border-indigo-100 bg-white px-2 text-sm"><input data-row-end required dir="ltr" aria-label="ساعت پایان" placeholder="10:15" class="min-w-0 rounded-xl border border-indigo-100 bg-white px-2 text-sm"><button type="button" data-remove-schedule aria-label="حذف این زمان" class="rounded-xl bg-rose-50 text-rose-500"><i class="fa-solid fa-xmark"></i></button>';
+        row.querySelector('[data-row-date]').value = values.date ?? mainDate?.value ?? '';
+        row.querySelector('[data-row-start]').value = values.start ?? mainStart?.value ?? '';
+        row.querySelector('[data-row-end]').value = values.end ?? mainEnd?.value ?? '';
         scheduleList.appendChild(row);
         row.querySelector('[data-remove-schedule]').addEventListener('click', () => { row.remove(); syncSchedules(); });
         row.addEventListener('change', syncSchedules);

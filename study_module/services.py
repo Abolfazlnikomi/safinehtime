@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import jdatetime
 from django.db.models import Count, Sum
 from django.utils import timezone
 
@@ -37,9 +38,11 @@ def subject_colors(student):
     }
 
 
-def period_sessions(student, period):
+def period_sessions(student, period, *, selected_date=None):
     today = timezone.localdate()
     sessions = StudySession.objects.filter(student=student, studied_on__lte=today)
+    if selected_date is not None:
+        return sessions.filter(studied_on=selected_date)
     if period != "all":
         start = today - timedelta(days=int(period) - 1)
         sessions = sessions.filter(studied_on__gte=start)
@@ -47,8 +50,15 @@ def period_sessions(student, period):
     return sessions
 
 
-def study_summary(student, period=DEFAULT_PERIOD, *, colors=None):
-    sessions = period_sessions(student, period)
+def report_period_label(period, selected_date=None):
+    if selected_date is not None:
+        jalali_date = jdatetime.date.fromgregorian(date=selected_date).strftime("%Y/%m/%d")
+        return persian_number(jalali_date)
+    return PERIODS[period]
+
+
+def study_summary(student, period=DEFAULT_PERIOD, *, colors=None, selected_date=None):
+    sessions = period_sessions(student, period, selected_date=selected_date)
     rows = list(sessions.values("subject").annotate(
         minutes=Sum("duration_minutes"), sessions=Count("pk"),
     ).order_by("-minutes", "subject"))
@@ -70,7 +80,7 @@ def study_summary(student, period=DEFAULT_PERIOD, *, colors=None):
         )
         position = end
     return {
-        "period": PERIODS[period],
+        "period": report_period_label(period, selected_date),
         "total": duration_label(total),
         "subject_count": persian_number(len(rows)),
         "session_count": persian_number(sum(row["sessions"] for row in rows)),

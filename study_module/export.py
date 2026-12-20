@@ -4,12 +4,12 @@ from xml.sax.saxutils import escape
 
 import jdatetime
 
-from .services import PERIODS
+from .services import report_period_label
 
 
-def study_workbook(student, sessions, period):
+def study_workbook(student, sessions, period, *, selected_date=None):
     rows = [["دانش‌آموز", student.user.get_full_name() or student.user.username],
-            ["بازه", PERIODS[period]],
+            ["بازه", report_period_label(period, selected_date)],
             ["تاریخ شمسی", "درس", "مدت (دقیقه)"]]
     total = 0
     for session in sessions:

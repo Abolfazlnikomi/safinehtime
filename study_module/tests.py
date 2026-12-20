@@ -1,4 +1,6 @@
 from datetime import timedelta
+from io import BytesIO
+from zipfile import ZipFile
 
 import jdatetime
 from django.contrib.auth import get_user_model
@@ -6,7 +8,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from auth_module.models import UserRole
+from auth_module.models import Student, UserRole
+from users_module.models import FieldOfStudy, Grade, Province, School
 
 from .models import StudySession
 
@@ -126,6 +129,43 @@ class StudySessionTests(TestCase):
         self.client.force_login(self.consultant)
         self.assertEqual(self.client.get(self.index_url).status_code, 403)
         self.assertEqual(self.client.post(self.index_url, self.payload()).status_code, 403)
+
+    def test_staff_daily_report_filters_summary_history_and_export(self):
+        admin = get_user_model().objects.create_user(username="study-admin", role=UserRole.ADMIN)
+        province = Province.objects.create(name="hormozgan")
+        school = School.objects.create(name="مدرسه مطالعه", province=province)
+        grade = Grade.objects.create(title="دهم", school=school)
+        field = FieldOfStudy.objects.create(title="ریاضی", grade=grade)
+        profile = Student.objects.create(user=self.student, field=field)
+        url = reverse("study_module:report_detail", args=[profile.pk])
+        selected_date = self.today - timedelta(days=35)
+        for index in range(26):
+            self.save_session("فیزیک", 5, studied_on=selected_date)
+        self.save_session("تاریخ", 30)
+        self.save_session("درس خصوصی", 60, student=self.other, studied_on=selected_date)
+        date_value = jdatetime.date.fromgregorian(date=selected_date).strftime("%Y/%m/%d")
+        self.client.force_login(admin)
+        response = self.client.get(url, {"date": date_value})
+        self.assertEqual(response.context["selected_date"], selected_date)
+        self.assertEqual(response.context["study_summary"]["total"], "۲ ساعت و ۱۰ دقیقه")
+        self.assertEqual(response.context["study_summary"]["session_count"], "۲۶")
+        self.assertEqual(response.context["history"].paginator.count, 26)
+        self.assertNotContains(response, "درس خصوصی")
+        self.assertContains(response, "جلسه‌های روز انتخابی")
+        self.assertContains(response, "&amp;date=")
+        second_page = self.client.get(url, {"date": date_value, "page": 2})
+        self.assertEqual(len(second_page.context["history"].object_list), 1)
+        export = self.client.get(url, {"date": date_value, "export": "xlsx"})
+        with ZipFile(BytesIO(export.content)) as workbook:
+            sheet = workbook.read("xl/worksheets/sheet1.xml").decode()
+            self.assertIn("<v>130</v>", sheet)
+            self.assertNotIn("درس خصوصی", sheet)
+        empty_date = jdatetime.date.fromgregorian(date=selected_date - timedelta(days=1)).strftime("%Y/%m/%d")
+        self.assertContains(self.client.get(url, {"date": empty_date}), "در این تاریخ جلسه‌ای ثبت نشده است.")
+        invalid = self.client.get(url, {"date": "invalid", "export": "xlsx"})
+        self.assertTrue(invalid.context["date_form"].errors)
+        self.client.force_login(self.consultant)
+        self.assertEqual(self.client.get(url, {"date": date_value}).status_code, 404)
         dashboard = self.client.get(reverse("dashboard"))
         self.assertNotContains(dashboard, 'id="dashboard-study"')
         self.assertNotContains(dashboard, f'href="{self.index_url}"')

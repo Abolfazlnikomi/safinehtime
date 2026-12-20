@@ -9,8 +9,8 @@ class PlanEntryAdmin(admin.ModelAdmin):
         "display_title",
         "student",
         "weekday",
-        "start_hour",
-        "end_hour",
+        "start_label",
+        "end_label",
         "source",
         "assigned_by",
     )

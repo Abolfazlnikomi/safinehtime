@@ -60,7 +60,7 @@
             <span class="student-glass-mark"><i class="fa-solid fa-sparkles"></i></span>
         </article>
         <article class="overview-card"><span class="stat-icon blue"><i class="fa-regular fa-calendar-check"></i></span><div><b>{{ total_entries }}</b><small>آیتم هفتگی</small></div></article>
-        <article class="overview-card"><span class="stat-icon amber"><i class="fa-regular fa-clock"></i></span><div><b>{{ total_hours }}</b><small>ساعت برنامه‌ریزی</small></div></article>
+        <article class="overview-card"><span class="stat-icon amber"><i class="fa-regular fa-clock"></i></span><div><b dir="ltr">{{ total_hours }}</b><small>مدت برنامه‌ریزی (ساعت:دقیقه)</small></div></article>
         <article class="overview-card progress-card"><div class="progress-ring" style="--progress: {{ completion_percent }}"><span>{{ completion_percent }}٪</span></div><div><b>{{ completed_count }} از {{ total_entries }}</b><small>انجام‌شده این هفته</small></div></article>
     </section>
 
@@ -95,7 +95,7 @@
 
     <section class="schedule-panel glass-panel" id="fullscreen-plan" data-aos="fade-up">
         <div class="schedule-heading">
-            <div><span class="mini-icon blue"><i class="fa-solid fa-calendar-days"></i></span><div><span class="step-kicker">مرحله ۲</span><h2>برنامه هفتگی {{ selected_student.user.get_full_name|default:selected_student.user.username }}</h2><p>از شنبه تا پنجشنبه، ساعت ۸ صبح تا ۲۴</p></div></div>
+            <div><span class="mini-icon blue"><i class="fa-solid fa-calendar-days"></i></span><div><span class="step-kicker">مرحله ۲</span><h2>برنامه هفتگی {{ selected_student.user.get_full_name|default:selected_student.user.username }}</h2><p>از شنبه تا جمعه</p></div></div>
             <button type="button" class="plan-fullscreen-toggle" onclick="document.getElementById('fullscreen-plan').classList.toggle('plan-expanded'); this.setAttribute('aria-pressed', document.getElementById('fullscreen-plan').classList.contains('plan-expanded'))" aria-pressed="false"><i class="fa-solid fa-expand"></i> نمایش تمام صفحه / بازگشت</button>
             <div class="schedule-week-control">
                 <span><i class="fa-regular fa-calendar-check"></i></span>
@@ -105,17 +105,18 @@
         <div class="schedule-scroll">
             <div class="schedule-grid">
                 <div class="schedule-header schedule-label-cell">روز / ساعت</div>
-                {% for hour in slot_hours %}<div class="schedule-header">{{ hour|stringformat:"02d" }}:۰۰</div>{% endfor %}
+                {% for hour in slot_hours %}<div class="schedule-header"><bdi>{{ hour|stringformat:"02d" }}:00</bdi></div>{% endfor %}
                 {% for day in board_days %}
                 <div class="day-label {% if day.is_today %}today{% endif %}" style="grid-row: {{ day.grid_row }};"><b>{{ day.label }}</b><small>{{ day.jalali_full }}</small>{% if day.is_today %}<span>امروز</span>{% endif %}</div>
-                {% for hour in slot_hours %}<div class="hour-cell {% if day.is_today %}today-row{% endif %}" style="grid-row: {{ day.grid_row }};"></div>{% endfor %}
+                <div class="schedule-timeline" style="grid-row: {{ day.grid_row }};">
+                {% for hour in slot_hours %}<div class="hour-cell {% if day.is_today %}today-row{% endif %}" aria-hidden="true"></div>{% endfor %}
                 {% for entry in day.entries %}
-                <article class="plan-block color-{{ entry.color }} {% if entry.is_completed_this_week %}is-completed{% endif %}" style="grid-column: {{ entry.start_column }} / {{ entry.end_column }}; grid-row: {{ day.grid_row }};" data-entry-id="{{ entry.pk }}">
+                <article class="plan-block color-{{ entry.color }} {% if entry.is_completed_this_week %}is-completed{% endif %}" style="--plan-start: {{ entry.start_percent }}; --plan-duration: {{ entry.duration_percent }};" data-entry-id="{{ entry.pk }}" tabindex="0" title="{{ entry.display_title }} · {{ entry.start_label }} تا {{ entry.end_label }}">
                     <div class="plan-block-content">
                         <span class="plan-type-icon">
                             {% if entry.activity_type == 'SUBJECT' %}<i class="fa-solid fa-book-open"></i>{% elif entry.activity_type == 'FREE' %}<i class="fa-solid fa-mug-hot"></i>{% elif entry.activity_type == 'ENTERTAINMENT' %}<i class="fa-solid fa-gamepad"></i>{% elif entry.activity_type == 'LEARNING' %}<i class="fa-solid fa-lightbulb"></i>{% elif entry.activity_type == 'REST' %}<i class="fa-solid fa-bed"></i>{% else %}<i class="fa-solid fa-star"></i>{% endif %}
                         </span>
-                        <div class="plan-block-text"><b>{{ entry.display_title }}</b><small>{{ entry.start_hour|stringformat:"02d" }}:۰۰ تا {{ entry.end_hour|stringformat:"02d" }}:۰۰ · {{ entry.get_source_display }}</small>{% if entry.notes %}<p>{{ entry.notes|truncatechars:65 }}</p>{% endif %}</div>
+                        <div class="plan-block-text"><b>{{ entry.display_title }}</b><small><bdi>{{ entry.start_label }}</bdi> تا <bdi>{{ entry.end_label }}</bdi> · {{ entry.get_source_display }}</small>{% if entry.notes %}<p>{{ entry.notes|truncatechars:65 }}</p>{% endif %}</div>
                     </div>
                     <div class="plan-actions">
                         {% if is_student_view %}
@@ -128,6 +129,7 @@
                     </div>
                 </article>
                 {% endfor %}
+                </div>
                 {% endfor %}
             </div>
         </div>
@@ -161,8 +163,8 @@
                 <div class="field-wrap full"><label>{{ form.title.label }}</label>{{ form.title }}{{ form.title.errors }}</div>
                 <div class="field-wrap date-field"><label>{{ form.scheduled_date.label }}</label><div class="date-input-shell"><i class="fa-regular fa-calendar"></i>{{ form.scheduled_date }}</div>{{ form.scheduled_date.errors }}<small>هر تاریخی از هفته‌های آینده یا گذشته قابل انتخاب است.</small></div>
                 <div class="field-wrap"><label>{{ form.color.label }}</label>{{ form.color }}{{ form.color.errors }}</div>
-                <div class="field-wrap"><label>{{ form.start_hour.label }}</label>{{ form.start_hour }}{{ form.start_hour.errors }}</div>
-                <div class="field-wrap"><label>{{ form.end_hour.label }}</label>{{ form.end_hour }}{{ form.end_hour.errors }}</div>
+                <div class="field-wrap">{{ form.start_minute.label_tag }}{{ form.start_minute }}{{ form.start_minute.errors }}<small>مثلاً ۰۸:۳۰</small></div>
+                <div class="field-wrap">{{ form.end_minute.label_tag }}{{ form.end_minute }}{{ form.end_minute.errors }}<small>برای پایان روز، ۲۴:۰۰ وارد کنید.</small></div>
                 <div class="field-wrap full"><label>{{ form.notes.label }}</label>{{ form.notes }}{{ form.notes.errors }}</div>
             </div>
             <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">

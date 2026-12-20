@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 import jdatetime
@@ -49,6 +50,7 @@ class PlansModuleTests(TestCase):
         cls.admin_user = User.objects.create_user(
             username="plan-admin", password="pass12345", role=UserRole.ADMIN
         )
+        grade.authorized_users.add(cls.admin_user, cls.consultant_user)
         StudentConsultantAssignment.objects.create(
             student=cls.student, consultant=cls.consultant_user, assigned_by=cls.admin_user
         )
@@ -63,8 +65,8 @@ class PlansModuleTests(TestCase):
             "subject": self.math.pk,
             "title": "",
             "scheduled_date": jdatetime.date.fromgregorian(date=scheduled_date).strftime("%Y/%m/%d"),
-            "start_hour": 8,
-            "end_hour": 10,
+            "start_minute": "08:00",
+            "end_minute": "10:00",
             "color": "blue",
             "notes": "حل ۲۰ تست",
         }
@@ -83,7 +85,7 @@ class PlansModuleTests(TestCase):
 
         response = self.client.post(
             reverse("plans_module:board"),
-            self.plan_payload(subject=self.literature.pk, start_hour=10, end_hour=11),
+            self.plan_payload(subject=self.literature.pk, start_minute="10:00", end_minute="11:00"),
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PlanEntry.objects.count(), 1)
@@ -95,8 +97,8 @@ class PlansModuleTests(TestCase):
             activity_type=ActivityType.SUBJECT,
             scheduled_date=current_week_start(),
             weekday=0,
-            start_hour=9,
-            end_hour=11,
+            start_minute=9 * 60 + 15,
+            end_minute=11 * 60 + 15,
             assigned_by=self.student_user,
         )
         overlapping = PlanEntry(
@@ -105,12 +107,43 @@ class PlansModuleTests(TestCase):
             activity_type=ActivityType.SUBJECT,
             scheduled_date=current_week_start(),
             weekday=0,
-            start_hour=10,
-            end_hour=12,
+            start_minute=11 * 60 + 14,
+            end_minute=12 * 60,
             assigned_by=self.student_user,
         )
         with self.assertRaises(ValidationError):
             overlapping.full_clean()
+        overlapping.start_minute += 1
+        overlapping.full_clean()
+
+    def test_friday_and_minute_ranges_are_saved_shown_and_editable(self):
+        self.client.force_login(self.student_user)
+        friday = current_week_start() + timedelta(days=6)
+        friday_jalali = jdatetime.date.fromgregorian(date=friday).strftime("%Y/%m/%d")
+        payload = self.plan_payload(
+            scheduled_date=friday_jalali, start_minute="۰۶:۲۵", end_minute="۰۷:۱۰",
+            schedule_rows=json.dumps([{"date": friday_jalali, "start": "23:35", "end": "24:00"}]),
+        )
+        response = self.client.post(reverse("plans_module:board"), payload, follow=True)
+        entries = PlanEntry.objects.filter(scheduled_date=friday, weekday=PlanEntry.Weekday.FRIDAY)
+        self.assertEqual(list(entries.values_list("start_minute", "end_minute")), [(385, 430), (1415, 1440)])
+        self.assertContains(response, "از شنبه تا جمعه")
+        self.assertContains(response, "23:35")
+        self.assertEqual(response.context["total_hours"], "۰۱:۱۰")
+        entry = entries.first()
+        url = reverse("plans_module:edit", args=[entry.pk])
+        self.assertContains(self.client.get(url), 'value="06:25"')
+        for invalid in ("24:00", "06:60", "07:10"):
+            result = self.client.post(url, self.plan_payload(
+                scheduled_date=friday_jalali, start_minute=invalid, end_minute="07:10",
+            ))
+            self.assertTrue(result.context["form"].errors)
+        result = self.client.post(url, self.plan_payload(
+            scheduled_date=friday_jalali, start_minute="00:00", end_minute="00:05",
+        ))
+        self.assertEqual(result.status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual((entry.start_minute, entry.end_minute), (0, 5))
 
     def test_consultant_sees_only_assigned_students_for_plan_assignment(self):
         visible = visible_students_for(self.consultant_user)
@@ -129,11 +162,13 @@ class PlansModuleTests(TestCase):
 
     def test_consultant_can_assign_one_plan_to_multiple_students(self):
         self.client.force_login(self.consultant_user)
+        board = self.client.get(reverse("plans_module:board"))
+        self.assertContains(board, 'name="target_students"', count=2)
         payload = self.plan_payload(
             target_students=[self.student.pk, self.second_student.pk], color="violet"
         )
         response = self.client.post(reverse("plans_module:board"), payload)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 302, response.context["form"].errors if response.context else "")
         entries = PlanEntry.objects.order_by("student_id")
         self.assertEqual(entries.count(), 2)
         self.assertEqual(len(set(entries.values_list("batch_id", flat=True))), 1)
@@ -143,7 +178,7 @@ class PlansModuleTests(TestCase):
         self.client.force_login(self.consultant_user)
         payload = self.plan_payload(selection_snapshot=str(self.second_student.pk))
         response = self.client.post(reverse("plans_module:board"), payload)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 302, response.context["form"].errors if response.context else "")
         entry = PlanEntry.objects.get()
         self.assertEqual(entry.student, self.second_student)
 
@@ -158,7 +193,7 @@ class PlansModuleTests(TestCase):
                 apply_to_all="on",
             ),
         )
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 302, response.context["form"].errors if response.context else "")
         self.assertEqual(PlanEntry.objects.count(), 3)
         self.assertEqual(PlanEntry.objects.filter(source=PlanSource.ADMIN).count(), 3)
 
@@ -169,8 +204,8 @@ class PlansModuleTests(TestCase):
             activity_type=ActivityType.SUBJECT,
             scheduled_date=current_week_start(),
             weekday=0,
-            start_hour=8,
-            end_hour=9,
+            start_minute=8 * 60,
+            end_minute=9 * 60,
             assigned_by=self.consultant_user,
             source=PlanSource.CONSULTANT,
         )
@@ -190,8 +225,8 @@ class PlansModuleTests(TestCase):
             activity_type=ActivityType.SUBJECT,
             scheduled_date=current_week_start() + timedelta(days=1),
             weekday=1,
-            start_hour=8,
-            end_hour=9,
+            start_minute=8 * 60,
+            end_minute=9 * 60,
             assigned_by=self.consultant_user,
             source=PlanSource.CONSULTANT,
         )
@@ -207,8 +242,8 @@ class PlansModuleTests(TestCase):
             activity_type=ActivityType.SUBJECT,
             scheduled_date=current_week_start(),
             weekday=0,
-            start_hour=8,
-            end_hour=9,
+            start_minute=8 * 60,
+            end_minute=9 * 60,
             assigned_by=self.student_user,
         )
         self.client.force_login(self.student_user)

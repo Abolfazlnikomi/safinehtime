@@ -1,7 +1,11 @@
 {% extends "study_module/_report_base.html" %}
-{% load shamsi %}
+{% load static shamsi %}
 {% block title %}جزئیات گزارش مطالعه | فانوس{% endblock %}
 {% block page_title %}گزارش مطالعه{% endblock %}
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}">
+{% endblock %}
 {% block content %}
 <div class="study-ui study-page study-staff-report study-detail">
   <a class="study-back" href="{% url 'study_module:reports' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به دانش‌آموزان</a>
@@ -10,15 +14,21 @@
       <span class="study-kicker"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> گزارش اختصاصی مطالعه</span>
       <h1>{{ student.user.get_full_name|default:student.user.username }}</h1>
       <p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p>
-      <a class="study-button study-neon-button" href="?period={{ period }}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>
+      {% if not date_form.errors %}<a class="study-button study-neon-button" href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>{% endif %}
     </div>
     <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><span>گزارش دانش‌آموز</span></div>
   </header>
   <section class="study-reports" aria-labelledby="study-summary-title">
     <header class="study-report-header">
       <div><h2 id="study-summary-title">خلاصه مطالعه</h2><p>نمای کلی فعالیت · {{ study_summary.period }}</p></div>
-      <nav class="study-periods" aria-label="بازه گزارش مطالعه">{% for key,label in periods.items %}<a href="?period={{ key }}" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+      <nav class="study-periods" aria-label="بازه گزارش مطالعه">{% for key,label in periods.items %}<a href="?period={{ key }}" {% if key == period and not selected_date %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
     </header>
+    <form method="get" class="study-card study-report-date">
+      <input type="hidden" name="period" value="{{ period }}">
+      <div class="study-field">{{ date_form.date.label_tag }}{{ date_form.date }}{{ date_form.date.errors }}</div>
+      <button class="study-button study-neon-button" type="submit">نمایش گزارش روزانه</button>
+      {% if date_form.is_bound %}<a class="study-back" href="?period={{ period }}">حذف فیلتر تاریخ</a>{% endif %}
+    </form>
     <dl class="study-stats">
       <div><dt><i class="fa-regular fa-clock" aria-hidden="true"></i> زمان مطالعه</dt><dd>{{ study_summary.total }}</dd></div>
       <div><dt><i class="fa-solid fa-book-open" aria-hidden="true"></i> تعداد درس‌ها</dt><dd>{{ study_summary.subject_count }}</dd></div>
@@ -27,7 +37,7 @@
     {% include "study_module/_charts.html" %}
   </section>
   <section class="study-card study-history" aria-labelledby="study-sessions-title">
-    <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">جلسه‌های بازه انتخابی</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
+    <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">{% if selected_date %}جلسه‌های روز انتخابی{% else %}جلسه‌های بازه انتخابی{% endif %}</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
     {% if history.object_list %}
     <ul class="study-session-list">
       {% for session in history %}
@@ -35,15 +45,20 @@
       {% endfor %}
     </ul>
     {% else %}
-    <div class="study-glass-empty"><span class="study-glass-symbol"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span><p>در این بازه جلسه‌ای ثبت نشده است.</p></div>
+    <div class="study-glass-empty"><span class="study-glass-symbol"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span><p>{% if selected_date %}در این تاریخ جلسه‌ای ثبت نشده است.{% else %}در این بازه جلسه‌ای ثبت نشده است.{% endif %}</p></div>
     {% endif %}
     {% if history.has_other_pages %}
     <nav class="study-pagination" aria-label="صفحه‌های جلسه‌های مطالعه">
-      {% if history.has_previous %}<a href="?period={{ period }}&amp;page={{ history.previous_page_number }}">قبلی</a>{% endif %}
+      {% if history.has_previous %}<a href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.previous_page_number }}">قبلی</a>{% endif %}
       <span>صفحه {{ history.number }} از {{ history.paginator.num_pages }}</span>
-      {% if history.has_next %}<a href="?period={{ period }}&amp;page={{ history.next_page_number }}">بعدی</a>{% endif %}
+      {% if history.has_next %}<a href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.next_page_number }}">بعدی</a>{% endif %}
     </nav>
     {% endif %}
   </section>
 </div>
+{% endblock %}
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script>
+  <script>window.jalaliDatepicker?.startWatch({persianDigits: true, autoHide: true, hideAfterChange: true});</script>
 {% endblock %}

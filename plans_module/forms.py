@@ -1,4 +1,5 @@
 import json
+import re
 
 from django import forms
 import jdatetime
@@ -6,14 +7,14 @@ import jdatetime
 from auth_module.models import Student, UserRole
 from users_module.models import Subject
 
-from .models import ActivityType, PlanEntry
+from .models import MINUTES_PER_DAY, ActivityType, PlanEntry
 
 
 FIELD_CLASS = (
     "w-full rounded-2xl border border-white/70 bg-white/70 px-4 py-3 text-sm text-slate-700 "
     "shadow-sm outline-none backdrop-blur-xl transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
 )
-PERSIAN_TO_ENGLISH = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+PERSIAN_TO_ENGLISH = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
 def jalali_date_string(value):
@@ -21,6 +22,25 @@ def jalali_date_string(value):
         return ""
     converted = jdatetime.date.fromgregorian(date=value)
     return converted.strftime("%Y/%m/%d").translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+
+
+class ClockField(forms.CharField):
+    def __init__(self, *, allow_midnight_end=False, **kwargs):
+        self.allow_midnight_end = allow_midnight_end
+        super().__init__(widget=forms.TextInput(attrs={
+            "class": FIELD_CLASS, "dir": "ltr", "placeholder": "08:30",
+        }), **kwargs)
+
+    def to_python(self, value):
+        value = super().to_python(value).translate(PERSIAN_TO_ENGLISH)
+        if not value:
+            return None
+        if re.fullmatch(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]", value):
+            hours, minutes = map(int, value.split(":"))
+            return hours * 60 + minutes
+        if self.allow_midnight_end and value == "24:00":
+            return MINUTES_PER_DAY
+        raise forms.ValidationError("ساعت و دقیقه را مانند ۰۸:۳۰ وارد کنید.")
 
 
 class PlanEntryForm(forms.Form):
@@ -51,18 +71,8 @@ class PlanEntryForm(forms.Form):
             }
         ),
     )
-    start_hour = forms.TypedChoiceField(
-        label="از ساعت",
-        choices=[(hour, f"{hour:02d}:00") for hour in range(8, 24)],
-        coerce=int,
-        widget=forms.Select(attrs={"class": FIELD_CLASS}),
-    )
-    end_hour = forms.TypedChoiceField(
-        label="تا ساعت",
-        choices=[(hour, f"{hour:02d}:00") for hour in range(9, 25)],
-        coerce=int,
-        widget=forms.Select(attrs={"class": FIELD_CLASS}),
-    )
+    start_minute = ClockField(label="از ساعت")
+    end_minute = ClockField(label="تا ساعت", allow_midnight_end=True)
     color = forms.ChoiceField(
         label="رنگ کارت", choices=PlanEntry.Color.choices, widget=forms.Select(attrs={"class": FIELD_CLASS})
     )
@@ -88,9 +98,9 @@ class PlanEntryForm(forms.Form):
             cleaned["subject"] = None
             if not cleaned.get("title"):
                 cleaned["title"] = dict(ActivityType.choices).get(activity_type, "فعالیت")
-        if cleaned.get("start_hour") is not None and cleaned.get("end_hour") is not None:
-            if cleaned["end_hour"] <= cleaned["start_hour"]:
-                self.add_error("end_hour", "ساعت پایان باید بعد از شروع باشد.")
+        if cleaned.get("start_minute") is not None and cleaned.get("end_minute") is not None:
+            if cleaned["end_minute"] <= cleaned["start_minute"]:
+                self.add_error("end_minute", "ساعت پایان باید بعد از شروع باشد.")
         raw_date = (cleaned.get("scheduled_date") or "").translate(PERSIAN_TO_ENGLISH).strip()
         try:
             jalali_date = jdatetime.datetime.strptime(raw_date, "%Y/%m/%d").date()
@@ -98,29 +108,30 @@ class PlanEntryForm(forms.Form):
         except (TypeError, ValueError):
             self.add_error("scheduled_date", "یک تاریخ جلالی معتبر انتخاب کنید.")
         rows = []
+        if all(key in cleaned for key in ("scheduled_date", "start_minute", "end_minute")):
+            rows.append({key: cleaned[key] for key in ("scheduled_date", "start_minute", "end_minute")})
         raw_rows = cleaned.get("schedule_rows")
         if raw_rows:
             try:
                 payload = json.loads(raw_rows)
-            except (TypeError, ValueError, json.JSONDecodeError):
+                if not isinstance(payload, list):
+                    raise ValueError
+            except (TypeError, ValueError):
                 payload = []
                 self.add_error(None, "اطلاعات زمان‌بندی معتبر نیست.")
             for index, row in enumerate(payload, start=1):
                 try:
+                    if not isinstance(row, dict):
+                        raise ValueError
                     raw_row_date = str(row.get("date", "")).translate(PERSIAN_TO_ENGLISH).strip()
                     row_date = jdatetime.datetime.strptime(raw_row_date, "%Y/%m/%d").date().togregorian()
-                    start = int(row.get("start"))
-                    end = int(row.get("end"))
-                    if not 8 <= start <= 23 or not 9 <= end <= 24 or end <= start:
+                    start = self.fields["start_minute"].clean(row.get("start"))
+                    end = self.fields["end_minute"].clean(row.get("end"))
+                    if end <= start:
                         raise ValueError
-                    if (row_date.weekday() + 2) % 7 == 6:
-                        self.add_error(None, f"ردیف {index}: برای جمعه امکان ثبت برنامه وجود ندارد.")
-                        continue
-                    rows.append({"scheduled_date": row_date, "start_hour": start, "end_hour": end})
-                except (TypeError, ValueError):
+                    rows.append({"scheduled_date": row_date, "start_minute": start, "end_minute": end})
+                except (TypeError, ValueError, forms.ValidationError):
                     self.add_error(None, f"ردیف زمان‌بندی {index} معتبر نیست.")
-        if not rows and cleaned.get("scheduled_date") and cleaned.get("start_hour") is not None:
-            rows = [{"scheduled_date": cleaned["scheduled_date"], "start_hour": cleaned["start_hour"], "end_hour": cleaned["end_hour"]}]
         cleaned["schedule_rows_parsed"] = rows
         return cleaned
 
@@ -130,13 +141,13 @@ class StaffPlanEntryForm(PlanEntryForm):
         label="دانش‌آموزان هدف",
         queryset=Student.objects.none(),
         required=False,
+        widget=forms.CheckboxSelectMultiple,
     )
     apply_to_all = forms.BooleanField(label="اعمال برای همه دانش‌آموزان", required=False)
 
     def __init__(self, *args, students=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["target_students"].queryset = Student.objects.none() if students is None else students
-        self.fields["target_students"].widget = forms.CheckboxSelectMultiple()
 
     def clean(self):
         cleaned = super().clean()
