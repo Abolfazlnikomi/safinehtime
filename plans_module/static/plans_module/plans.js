@@ -1,4 +1,23 @@
 document.addEventListener('DOMContentLoaded', function () {
+    const viewport = document.querySelector('.week-scroll');
+    const jump = document.querySelector('.week-jump');
+    if (viewport && jump) {
+        const columns = viewport.querySelectorAll('.weekly-plan-day');
+        const updateJump = () => { jump.hidden = viewport.scrollWidth <= viewport.clientWidth; };
+        updateJump();
+        if (window.ResizeObserver) new ResizeObserver(updateJump).observe(viewport);
+        jump.querySelectorAll('button').forEach(button => {
+            button.addEventListener('click', () => {
+                const column = columns[button.dataset.day];
+                const offset = column.getBoundingClientRect().right - viewport.getBoundingClientRect().right;
+                viewport.scrollBy({left: offset + viewport.querySelector('th').offsetWidth});
+            });
+        });
+        const selectedDay = new URLSearchParams(location.search).get('day');
+        if (!jump.hidden && /^[0-6]$/.test(selectedDay)) {
+            jump.querySelectorAll('button')[Number(selectedDay)].click();
+        }
+    }
     const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
     const englishDigits = '0123456789';
     const dateInputs = document.querySelectorAll('input[data-jdp]');
@@ -152,6 +171,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 const data = await response.json();
                 form.closest('[data-entry-id]')?.classList.toggle('is-completed', data.completed);
                 button.setAttribute('aria-pressed', String(data.completed));
+                const ring = document.querySelector('.progress-ring');
+                if (ring) {
+                    const total = viewport.querySelectorAll('[data-entry-id]').length;
+                    const done = viewport.querySelectorAll('[data-entry-id].is-completed').length;
+                    const percent = Math.round(100 * done / total);
+                    ring.style.setProperty('--progress', percent);
+                    ring.querySelector('span').textContent = toPersianDigits(percent + '٪');
+                    ring.nextElementSibling.querySelector('b').textContent = toPersianDigits(done + ' از ' + total);
+                }
             } catch (error) {
                 form.submit();
             } finally {

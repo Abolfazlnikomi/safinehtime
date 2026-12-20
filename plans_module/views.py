@@ -84,9 +84,7 @@ def _board_context(student, week_start):
             student=student,
             is_active=True,
             scheduled_date__range=(week_start, week_start + timedelta(days=6)),
-        ).select_related(
-            "subject", "assigned_by"
-        )
+        ).select_related("subject", "assigned_by").order_by("start_minute", "end_minute", "pk")
     )
     completed_ids = set(
         PlanCompletion.objects.filter(entry__student=student, week_start=week_start).values_list(
@@ -121,6 +119,18 @@ def _board_context(student, week_start):
                 "is_today": gregorian_date == today,
             }
         )
+    starts = sorted({entry.start_minute for entry in entries}) or [480, 840, 1140]
+    timetable = []
+    for minute in starts:
+        cells = []
+        for day in board_days:
+            active = [entry for entry in day["entries"] if entry.start_minute <= minute < entry.end_minute]
+            cells.append({
+                "day": day,
+                "entries": [entry for entry in active if entry.start_minute == minute],
+                "busy": bool(active),
+            })
+        timetable.append({"start": clock_label(minute), "cells": cells})
     first_jalali = jdatetime.date.fromgregorian(date=week_start)
     last_jalali = jdatetime.date.fromgregorian(date=week_start + timedelta(days=6))
     if first_jalali.month == last_jalali.month:
@@ -140,6 +150,7 @@ def _board_context(student, week_start):
         )
     return {
         "board_days": board_days,
+        "timetable": timetable,
         "week_start": week_start,
         "week_month_title": month_title.translate(PERSIAN_DIGITS),
         "week_range_title": week_range_title.translate(PERSIAN_DIGITS),
@@ -205,6 +216,15 @@ def plan_board(request):
     }
     if quick_add_day:
         initial["activity_type"] = ActivityType.SUBJECT
+        start = request.GET.get("start")
+        if start:
+            try:
+                minute = PlanEntryForm.base_fields["start_minute"].clean(start)
+            except ValidationError:
+                pass
+            else:
+                initial["start_minute"] = clock_label(minute)
+                initial["end_minute"] = clock_label(min(minute + 60, 1440))
 
     if is_student:
         available_subjects = subjects_for_actor(request.user)
@@ -271,7 +291,8 @@ def plan_board(request):
                 destination += f"?week={current_week_start(schedules[0]['scheduled_date']).isoformat()}"
                 if not is_student and focus_student:
                     destination += f"&student={focus_student.pk}"
-                return redirect(f"{destination}#weekly-plan-title")
+                focus_day = (schedules[0]["scheduled_date"].weekday() + 2) % 7
+                return redirect(f"{destination}&day={focus_day}#weekly-plan-title")
 
     context = {
         "form": form,
@@ -328,7 +349,7 @@ def plan_edit(request, pk):
             url = f"{reverse('plans_module:board')}?week={current_week_start(entry.scheduled_date).isoformat()}"
             if request.user.role != UserRole.STUDENT or request.user.is_superuser:
                 url += f"&student={entry.student_id}"
-            return redirect(url)
+            return redirect(f"{url}&day={entry.weekday}#weekly-plan-title")
     return render(request, "plans_module/edit.html", {"form": form, "entry": entry})
 
 

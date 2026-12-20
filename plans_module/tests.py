@@ -296,7 +296,16 @@ class PlansModuleTests(TestCase):
         self.assertContains(response, "07:30 – 08:00")
         self.assertContains(response, 'aria-pressed="true"')
         self.assertContains(response, reverse("plans_module:edit", args=[earlier.pk]))
-        self.assertContains(response, "برنامه‌ای ثبت نشده است.", count=6)
+        rows = response.context["timetable"]
+        self.assertEqual([row["start"] for row in rows], ["07:30", "08:00"])
+        self.assertEqual(rows[0]["cells"][0]["entries"], [earlier])
+        self.assertEqual(rows[1]["cells"][0]["entries"], [later])
+        self.assertContains(response, 'scope="row"', count=2)
+        slot = self.client.get(reverse("plans_module:board"), {
+            "week": week.isoformat(), "add": (week + timedelta(days=1)).isoformat(), "start": "07:30",
+        })
+        self.assertEqual(slot.context["form"]["start_minute"].value(), "07:30")
+        self.assertEqual(slot.context["form"]["end_minute"].value(), "08:30")
         self.assertContains(response, "هفته جاری")
         self.assertRedirects(
             self.client.post(reverse("plans_module:delete", args=[earlier.pk])),

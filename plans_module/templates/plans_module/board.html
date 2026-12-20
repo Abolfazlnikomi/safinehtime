@@ -3,7 +3,7 @@
 {% block title %}برنامه شخصی | فانوس{% endblock %}
 {% block page_title %}{% if is_student_view %}برنامه شخصی من{% else %}مدیریت برنامه‌ها{% endif %}{% endblock %}
 {% block breadcrumb %}برنامه هفتگی{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week4">{% endblock %}
 
 {% block content %}
 <div class="plans-shell space-y-6">
@@ -81,29 +81,39 @@
                 {% if not is_current_week %}<a href="?week={{ current_week }}{{ week_filters }}#weekly-plan-title" class="weekly-plan-current">هفته جاری</a>{% endif %}
             </nav>
         </header>
-        <p class="weekly-plan-hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> برای ثبت مطالعه، از دکمه «افزودن» همان روز استفاده کن.</p>
-        <div class="weekly-plan-days">
-            {% for day in board_days %}
-            <section class="weekly-plan-day{% if day.is_today %} is-today{% endif %}" aria-labelledby="plan-day-{{ day.value }}">
-                <header class="weekly-day-heading">
-                    <div class="weekly-day-date"><span aria-hidden="true">{{ day.jalali_day }}</span><div>
-                        <h3 id="plan-day-{{ day.value }}">{{ day.label }}</h3>
-                        <time datetime="{{ day.date|date:'Y-m-d' }}" title="{{ day.jalali_full }}">{{ day.jalali_day }} {{ day.jalali_month }}</time>
-                    </div></div>
-                    <div class="weekly-day-meta"><span>{{ day.entry_count }} برنامه</span>{% if day.is_today %}<span class="weekly-today-badge">امروز</span>{% endif %}</div>
-                </header>
-                <div class="weekly-day-body">
-                <a class="weekly-day-add" aria-label="افزودن برنامه برای {{ day.label }} {{ day.jalali_day }} {{ day.jalali_month }}" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}&amp;add={{ day.date|date:'Y-m-d' }}#weekly-plan-title"><i class="fa-solid fa-plus" aria-hidden="true"></i> افزودن</a>
-                {% if day.entries %}
-                <ul class="weekly-day-entries">
-                    {% for entry in day.entries %}
-                    <li class="plan-block color-{{ entry.color }}{% if entry.is_completed_this_week %} is-completed{% endif %}" data-entry-id="{{ entry.pk }}">
+        <div class="week-tools">
+            <p>{% if total_entries %}برای ثبت در همان ساعت، روی ＋ بزن. برای ساعت دلخواه، «افزودن» را انتخاب کن.{% else %}این هفته خالی است. یک ساعت پیشنهادی یا «افزودن» را انتخاب کن.{% endif %}</p>
+            <div class="week-jump" hidden>{% for day in board_days %}<button type="button" data-day="{{ day.value }}">{{ day.label }}</button>{% endfor %}</div>
+        </div>
+        <div class="week-scroll" role="region" aria-label="جدول هفتگی قابل پیمایش" tabindex="0">
+            <table class="week-table" aria-labelledby="weekly-plan-title">
+                <thead><tr>
+                    <th scope="col"><i class="fa-regular fa-clock" aria-hidden="true"></i><br>شروع</th>
+                    {% for day in board_days %}
+                    <th scope="col" class="weekly-plan-day{% if day.is_today %} is-today{% endif %}" {% if day.is_today %}aria-current="date"{% endif %}>
+                        <strong>{{ day.label }}</strong>
+                        <time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.jalali_day }} {{ day.jalali_month }}</time>
+                        <small>{% if day.is_today %}امروز · {% endif %}{{ day.entry_count }} برنامه</small>
+                        <a class="weekly-day-add" aria-label="افزودن برنامه برای {{ day.label }}" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}&amp;add={{ day.date|date:'Y-m-d' }}#weekly-plan-title">＋ افزودن</a>
+                    </th>
+                    {% endfor %}
+                </tr></thead>
+                <tbody>
+                {% for row in timetable %}
+                <tr>
+                    <th scope="row"><bdi dir="ltr">{{ row.start }}</bdi></th>
+                    {% for cell in row.cells %}
+                    {% with day=cell.day %}
+                    <td{% if day.is_today %} class="is-today"{% endif %}>
+                    {% for entry in cell.entries %}
+                    <article class="plan-block color-{{ entry.color }}{% if entry.is_completed_this_week %} is-completed{% endif %}" data-entry-id="{{ entry.pk }}">
                         <div class="plan-block-top">
                             <span class="plan-clock"><i class="fa-regular fa-clock" aria-hidden="true"></i> <bdi dir="ltr">{{ entry.start_label }} – {{ entry.end_label }}</bdi></span>
                             <span class="plan-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> انجام‌شده</span>
                         </div>
                         <h4>{{ entry.display_title }}</h4>
-                        <p class="plan-block-meta">{{ entry.get_activity_type_display }} · {{ entry.get_source_display }}</p>
+                        {% if entry.subject_id and entry.title %}<p class="plan-block-meta">{{ entry.title }}</p>{% endif %}
+                        <p class="plan-block-meta">{{ entry.get_source_display }}</p>
                         {% if entry.notes %}<p class="plan-block-notes">{{ entry.notes }}</p>{% endif %}
                         {% if is_student_view or user.is_superuser or user.role == 'ADMIN' or entry.assigned_by_id == user.id and user.role == 'CONSULTANT' %}
                         <div class="plan-actions">
@@ -123,15 +133,18 @@
                             {% endif %}
                         </div>
                         {% endif %}
-                    </li>
+                    </article>
+                    {% empty %}
+                        {% if cell.busy %}<span class="week-busy">ادامهٔ برنامه</span>
+                        {% else %}<a class="week-slot" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}&amp;add={{ day.date|date:'Y-m-d' }}&amp;start={{ row.start }}#weekly-plan-title" aria-label="افزودن برنامه {{ day.label }} ساعت {{ row.start }}">＋</a>{% endif %}
                     {% endfor %}
-                </ul>
-                {% else %}
-                <p class="weekly-day-empty"><i class="fa-regular fa-calendar" aria-hidden="true"></i> برنامه‌ای ثبت نشده است.</p>
-                {% endif %}
-                </div>
-            </section>
-            {% endfor %}
+                    </td>
+                    {% endwith %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
         </div>
     </section>
     {% else %}
@@ -175,4 +188,4 @@
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week4"></script>{% endblock %}
