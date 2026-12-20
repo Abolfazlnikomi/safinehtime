@@ -14,7 +14,7 @@
       <span class="study-kicker"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> گزارش اختصاصی مطالعه</span>
       <h1>{{ student.user.get_full_name|default:student.user.username }}</h1>
       {% if student.field_id %}<p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p>{% endif %}
-      {% if not date_form.errors %}<a class="study-button study-neon-button" href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>{% endif %}
+      {% if not personal and not date_form.errors %}<a class="study-button study-neon-button" href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>{% endif %}
     </div>
     <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><span>گزارش دانش‌آموز</span></div>
   </header>

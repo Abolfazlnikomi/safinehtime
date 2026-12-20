@@ -1,6 +1,7 @@
 from datetime import timedelta
 from io import BytesIO
-from zipfile import ZipFile
+from openpyxl import load_workbook
+from openpyxl.chart import BarChart, PieChart
 
 import jdatetime
 from django.contrib.auth import get_user_model
@@ -140,10 +141,9 @@ class StudySessionTests(TestCase):
         self.assertContains(response, "ریاضی")
         self.assertNotContains(response, "درس محرمانه")
         export = self.client.get(url, {**params, "export": "xlsx"})
-        with ZipFile(BytesIO(export.content)) as book:
-            sheet = book.read("xl/worksheets/sheet1.xml").decode()
-        self.assertIn("ریاضی", sheet)
-        self.assertNotIn("درس محرمانه", sheet)
+        self.assertNotContains(response, "export=xlsx")
+        self.assertNotIn("Content-Disposition", export)
+        self.assertNotContains(export, "درس محرمانه")
         self.assertEqual(self.client.get(reverse("study_module:reports")).status_code, 403)
 
     def test_staff_daily_report_filters_summary_history_and_export(self):
@@ -187,10 +187,14 @@ class StudySessionTests(TestCase):
         second_page = self.client.get(url, {"date": date_value, "page": 2})
         self.assertEqual(len(second_page.context["history"].object_list), 1)
         export = self.client.get(url, {"date": date_value, "export": "xlsx"})
-        with ZipFile(BytesIO(export.content)) as workbook:
-            sheet = workbook.read("xl/worksheets/sheet1.xml").decode()
-            self.assertIn("<v>130</v>", sheet)
-            self.assertNotIn("درس خصوصی", sheet)
+        workbook = load_workbook(BytesIO(export.content))
+        summary, details = workbook.worksheets
+        self.assertEqual(summary["B2"].value, 130)
+        self.assertEqual(summary["E2"].value, 26)
+        self.assertEqual([type(chart) for chart in summary._charts], [PieChart, BarChart])
+        self.assertEqual(summary._charts[1].type, "col")
+        self.assertEqual(details.max_row, 28)
+        self.assertEqual({row[1] for row in list(details.values)[1:-1]}, {"فیزیک"})
         empty_date = jdatetime.date.fromgregorian(date=selected_date - timedelta(days=1)).strftime("%Y/%m/%d")
         self.assertContains(self.client.get(url, {"date": empty_date}), "در این تاریخ جلسه‌ای ثبت نشده است.")
         invalid = self.client.get(url, {"date": "invalid", "export": "xlsx"})

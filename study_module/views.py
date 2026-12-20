@@ -73,7 +73,7 @@ def _study_report(request, student, personal=False):
     date_form = StudyReportDateForm(request.GET if "date" in request.GET else None)
     selected_date = date_form.cleaned_data["date"] if date_form.is_valid() else None
     sessions = period_sessions(student.user, period, selected_date=selected_date)
-    if request.GET.get("export") == "xlsx" and not date_form.errors:
+    if not personal and request.GET.get("export") == "xlsx" and not date_form.errors:
         response = HttpResponse(
             study_workbook(student, sessions, period, selected_date=selected_date),
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -3,7 +3,7 @@
 {% block title %}برنامه شخصی | فانوس{% endblock %}
 {% block page_title %}{% if is_student_view %}برنامه شخصی من{% else %}مدیریت برنامه‌ها{% endif %}{% endblock %}
 {% block breadcrumb %}برنامه هفتگی{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week6">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week7">{% endblock %}
 
 {% block content %}
 <div class="plans-shell space-y-6">
@@ -158,7 +158,7 @@
     <div class="plan-modal-card" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
         {% if quick_add_day %}<a class="modal-close" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}#weekly-plan-title" aria-label="بستن"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>{% else %}<button class="modal-close" type="button" data-close-plan-modal aria-label="بستن"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{% endif %}
         <div class="modal-title"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span><div><h2 id="plan-modal-title" tabindex="-1">{% if quick_add_day %}افزودن برنامه {{ quick_add_day }}{% elif is_student_view %}آیتم جدید برنامه من{% else %}تخصیص برنامه به دانش‌آموزان{% endif %}</h2><p>{% if quick_add_day and not is_student_view %}دانش‌آموز انتخاب‌شده: {{ selected_student.user.get_full_name|default:selected_student.user.username }}{% else %}درس و بازهٔ زمانی را مشخص کن.{% endif %}</p></div></div>
-        <form method="post" class="plan-form" id="plan-entry-form">{% csrf_token %}
+        <form method="post" class="plan-form" id="plan-entry-form" data-owner="{{ user.pk }}">{% csrf_token %}
             {{ form.schedule_rows }}
             {% if not is_student_view %}<input type="hidden" name="selection_snapshot" data-selection-snapshot value="{% if selected_student %}{{ selected_student.pk }}{% endif %}">{% endif %}
             {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -180,13 +180,26 @@
                 <div class="field-wrap">{{ form.end_minute.label_tag }}{{ form.end_minute }}{{ form.end_minute.errors }}<small>برای پایان روز، ۲۴:۰۰ وارد کنید.</small></div>
                 <div class="field-wrap full"><label>{{ form.notes.label }}</label>{{ form.notes }}{{ form.notes.errors }}</div>
             </div>
-            <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-                <div class="flex items-center justify-between gap-3"><div><b class="text-sm text-slate-700">روزها و ساعت‌های بیشتر</b><p class="mt-1 text-xs text-slate-500">برای همین کار چند زمان مختلف اضافه کنید؛ همه با یک کلیک ثبت می‌شوند.</p></div><button type="button" data-add-schedule class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white"><i class="fa-solid fa-plus ml-1"></i>افزودن زمان</button></div>
-                <div data-schedule-list class="mt-3 space-y-2"></div>
-            </div>
+            <section class="schedule-panel" aria-labelledby="schedule-heading">
+                <div class="schedule-head">
+                    <h3 id="schedule-heading">روزها و ساعت‌های بیشتر <span data-schedule-count aria-live="polite">۰</span></h3>
+                    <button type="button" data-add-schedule><i class="fa-solid fa-plus" aria-hidden="true"></i> افزودن زمان</button>
+                </div>
+                <p>برای تکرار این برنامه، تاریخ یا ساعت هر ردیف را تغییر بده.</p>
+                <div data-schedule-list></div>
+                <template id="schedule-template">
+                    <div data-schedule-row>
+                        <span class="schedule-index"></span>
+                        <label>تاریخ شمسی<input data-row-date data-jdp required dir="ltr" autocomplete="off" placeholder="۱۴۰۵/۰۷/۰۱"></label>
+                        <label>از ساعت<input data-row-start required dir="ltr" placeholder="08:30"></label>
+                        <label>تا ساعت<input data-row-end required dir="ltr" placeholder="10:15"></label>
+                        <button type="button" data-remove-schedule aria-label="حذف این زمان"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                    </div>
+                </template>
+            </section>
             <div class="modal-footer">{% if quick_add_day %}<a class="button-secondary" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}#weekly-plan-title">انصراف</a>{% else %}<button type="button" class="button-secondary" data-close-plan-modal>انصراف</button>{% endif %}<button type="submit" class="button-submit"><i class="fa-solid fa-check" aria-hidden="true"></i>ثبت در برنامه</button></div>
         </form>
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week5"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week7"></script>{% endblock %}
