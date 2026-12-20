@@ -149,6 +149,8 @@ class StudySessionTests(TestCase):
         self.assertEqual([day["studied_on"] for day in recent_days], [self.today])
         all_days = self.client.get(url, {"period": "all"})
         self.assertContains(all_days, "روزهای ثبت‌شده")
+        self.assertNotContains(all_days, 'name="date"')
+        self.assertNotContains(all_days, "jalalidatepicker")
         days = all_days.context["registered_days"]
         self.assertEqual([day["studied_on"] for day in days], [self.today, selected_date])
         self.assertEqual(days[1]["session_count"], 26)
@@ -164,6 +166,7 @@ class StudySessionTests(TestCase):
         self.assertContains(response, "&amp;date=")
         clicked = self.client.get(url, {"period": "all", "date": days[1]["date_label"]})
         self.assertContains(clicked, 'aria-current="date"')
+        self.assertContains(clicked, "نمایش کل بازه")
         self.assertNotContains(clicked, "<strong>تاریخ</strong>", html=True)
         second_page = self.client.get(url, {"date": date_value, "page": 2})
         self.assertEqual(len(second_page.context["history"].object_list), 1)

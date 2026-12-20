@@ -183,7 +183,7 @@
 .study-day-link time { display: block; font-size: .9rem; font-weight: 800; }
 .study-day-link small { display: block; margin-top: 3px; color: #475569; font-size: .76rem; }
 .study-days-empty { margin-top: 16px; padding: 14px; border-radius: 12px; background: #f8fafc; color: #475569; font-size: .85rem; }
-.study-detail .study-days-back { margin-top: 12px; }
+.study-days-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 @container (max-width: 650px) {
   .study-staff-report .study-chart-grid { grid-template-columns: minmax(0, 1fr); }
 }

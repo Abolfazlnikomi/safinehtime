@@ -1,11 +1,7 @@
 {% extends "study_module/_report_base.html" %}
-{% load static shamsi %}
+{% load shamsi %}
 {% block title %}جزئیات گزارش مطالعه | فانوس{% endblock %}
 {% block page_title %}گزارش مطالعه{% endblock %}
-{% block extra_css %}
-  {{ block.super }}
-  <link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}">
-{% endblock %}
 {% block content %}
 <div class="study-ui study-page study-staff-report study-detail">
   <a class="study-back" href="{% url 'study_module:reports' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به دانش‌آموزان</a>
@@ -20,11 +16,12 @@
   </header>
   <section class="study-card study-registered-days" id="study-days" aria-labelledby="study-days-title">
     <header class="study-report-header">
-      <div><h2 id="study-days-title">روزهای ثبت‌شده</h2><p>برای دیدن درس‌ها و مدت مطالعه، یک روز را انتخاب کنید.</p></div>
+      <div><h2 id="study-days-title">روزهای ثبت‌شده</h2><p>برای دیدن درس‌ها و مدت مطالعه، روی یک روز کلیک کنید.</p></div>
       <nav class="study-periods" aria-label="بازه روزهای ثبت‌شده">
         {% for key,label in periods.items %}<a href="?period={{ key }}#study-days" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
       </nav>
     </header>
+    {% if date_form.errors %}<p class="study-days-empty" role="status">این تاریخ معتبر نیست. لطفاً یکی از روزهای ثبت‌شده را انتخاب کنید.</p>{% endif %}
     {% if registered_days.object_list %}
     <ul class="study-day-list">
       {% for day in registered_days %}
@@ -52,13 +49,6 @@
     <header class="study-report-header">
       <div><h2 id="study-summary-title">خلاصه مطالعه</h2><p>نمای کلی فعالیت · {{ study_summary.period }}</p></div>
     </header>
-    <form method="get" class="study-card study-report-date">
-      <input type="hidden" name="period" value="{{ period }}">
-      <input type="hidden" name="days_page" value="{{ registered_days.number }}">
-      <div class="study-field">{{ date_form.date.label_tag }}{{ date_form.date }}{{ date_form.date.errors }}</div>
-      <button class="study-button study-neon-button" type="submit">نمایش گزارش روزانه</button>
-      {% if date_form.is_bound %}<a class="study-back" href="?period={{ period }}&amp;days_page={{ registered_days.number }}">حذف فیلتر تاریخ</a>{% endif %}
-    </form>
     <dl class="study-stats">
       <div><dt><i class="fa-regular fa-clock" aria-hidden="true"></i> زمان مطالعه</dt><dd>{{ study_summary.total }}</dd></div>
       <div><dt><i class="fa-solid fa-book-open" aria-hidden="true"></i> تعداد درس‌ها</dt><dd>{{ study_summary.subject_count }}</dd></div>
@@ -68,7 +58,12 @@
   </section>
   <section class="study-card study-history" id="study-sessions" aria-labelledby="study-sessions-title" tabindex="-1">
     <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">{% if selected_date %}جلسه‌های روز انتخابی · {{ study_summary.period }}{% else %}جلسه‌های بازه انتخابی{% endif %}</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
-    {% if selected_date %}<a class="study-back study-days-back" href="#study-days"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> برگشت به روزهای ثبت‌شده</a>{% endif %}
+    {% if selected_date %}
+    <div class="study-days-actions">
+      <a class="study-back" href="#study-days"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> انتخاب روز دیگر</a>
+      <a class="study-back" href="?period={{ period }}&amp;days_page={{ registered_days.number }}#study-sessions">نمایش کل بازه</a>
+    </div>
+    {% endif %}
     {% if history.object_list %}
     <ul class="study-session-list">
       {% for session in history %}
@@ -87,9 +82,4 @@
     {% endif %}
   </section>
 </div>
-{% endblock %}
-{% block extra_js %}
-  {{ block.super }}
-  <script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script>
-  <script>window.jalaliDatepicker?.startWatch({persianDigits: true, autoHide: true, hideAfterChange: true});</script>
 {% endblock %}

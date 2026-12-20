@@ -5,10 +5,7 @@ from student_records.fields import ShamsiDateField
 
 
 class StudyReportDateForm(forms.Form):
-    date = ShamsiDateField(
-        label="تاریخ گزارش (شمسی)",
-        widget=forms.TextInput(attrs={"data-jdp": ""}),
-    )
+    date = ShamsiDateField()
 
     def clean_date(self):
         selected_date = self.cleaned_data["date"]

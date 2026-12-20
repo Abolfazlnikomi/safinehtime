@@ -28,24 +28,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('plan-modal');
     const openButtons = document.querySelectorAll('[data-open-plan-modal]');
     const closeButtons = document.querySelectorAll('[data-close-plan-modal]');
+    let modalOpener = null;
 
-    function openModal() {
+    function openModal(event) {
         if (!modal) return;
+        modalOpener = event?.currentTarget ?? null;
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('overflow-hidden');
+        modal.querySelector('#plan-modal-title')?.focus({preventScroll: true});
     }
 
     function closeModal() {
-        if (!modal) return;
+        if (!modal?.classList.contains('is-open')) return;
+        if (modal.dataset.planReturn) {
+            window.location.assign(modal.dataset.planReturn);
+            return;
+        }
         modal.classList.remove('is-open');
         modal.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('overflow-hidden');
+        modalOpener?.focus();
     }
 
     openButtons.forEach(button => button.addEventListener('click', openModal));
     closeButtons.forEach(button => button.addEventListener('click', closeModal));
     document.addEventListener('keydown', event => event.key === 'Escape' && closeModal());
+    if (modal?.classList.contains('is-open')) openModal();
 
     const activitySelect = document.querySelector('[name="activity_type"]');
     const subjectField = document.querySelector('[data-subject-field]');

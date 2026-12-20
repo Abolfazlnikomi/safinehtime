@@ -107,13 +107,17 @@ def _board_context(student, week_start):
     for value, label in enumerate(JALALI_WEEKDAYS):
         gregorian_date = week_start + timedelta(days=value)
         jalali_date = jdatetime.date.fromgregorian(date=gregorian_date)
+        day_entries = grouped[gregorian_date]
         board_days.append(
             {
                 "value": value,
                 "label": label,
                 "date": gregorian_date,
                 "jalali_full": jalali_date.strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
-                "entries": grouped[gregorian_date],
+                "jalali_day": str(jalali_date.day).translate(PERSIAN_DIGITS),
+                "jalali_month": JALALI_MONTHS[jalali_date.month - 1],
+                "entries": day_entries,
+                "entry_count": str(len(day_entries)).translate(PERSIAN_DIGITS),
                 "is_today": gregorian_date == today,
             }
         )
@@ -184,13 +188,31 @@ def plan_board(request):
         else:
             selected_student = visible_students.first()
 
+    quick_add_day = None
+    initial_date = selected_week
+    if selected_student:
+        requested_day = request.GET.get("add")
+        if requested_day:
+            for offset, weekday in enumerate(JALALI_WEEKDAYS):
+                candidate = selected_week + timedelta(days=offset)
+                if candidate.isoformat() == requested_day:
+                    quick_add_day = weekday
+                    initial_date = candidate
+                    break
+    initial = {
+        "scheduled_date": jdatetime.date.fromgregorian(date=initial_date).strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
+        "color": "blue" if is_student else "violet",
+    }
+    if quick_add_day:
+        initial["activity_type"] = ActivityType.SUBJECT
+
     if is_student:
         available_subjects = subjects_for_actor(request.user)
         form = PlanEntryForm(
             request.POST or None,
             actor=request.user,
             subjects=available_subjects,
-            initial={"scheduled_date": jdatetime.date.fromgregorian(date=selected_week).strftime("%Y/%m/%d").translate(PERSIAN_DIGITS), "color": "blue"},
+            initial=initial,
         )
     else:
         all_visible_students = visible_students_for(request.user)
@@ -210,7 +232,7 @@ def plan_board(request):
             actor=request.user,
             subjects=available_subjects,
             students=all_visible_students,
-            initial={"target_students": initial_targets, "scheduled_date": jdatetime.date.fromgregorian(date=selected_week).strftime("%Y/%m/%d").translate(PERSIAN_DIGITS), "color": "violet"},
+            initial={**initial, "target_students": initial_targets},
         )
 
     if request.method == "POST" and form.is_valid():
@@ -249,7 +271,7 @@ def plan_board(request):
                 destination += f"?week={current_week_start(schedules[0]['scheduled_date']).isoformat()}"
                 if not is_student and focus_student:
                     destination += f"&student={focus_student.pk}"
-                return redirect(destination)
+                return redirect(f"{destination}#weekly-plan-title")
 
     context = {
         "form": form,
@@ -257,6 +279,7 @@ def plan_board(request):
         "visible_students": visible_students,
         "search_query": search_query,
         "is_student_view": is_student,
+        "quick_add_day": quick_add_day,
         "activity_types": ActivityType,
         **(location if not is_student else {}),
     }

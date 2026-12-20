@@ -58,10 +58,7 @@ def report_detail(request, student_id):
     period = request.GET.get("period", DEFAULT_PERIOD)
     if period not in PERIODS:
         period = DEFAULT_PERIOD
-    date_form = StudyReportDateForm(
-        request.GET if "date" in request.GET else None,
-        initial={"date": timezone.localdate()},
-    )
+    date_form = StudyReportDateForm(request.GET if "date" in request.GET else None)
     selected_date = date_form.cleaned_data["date"] if date_form.is_valid() else None
     sessions = period_sessions(student.user, period, selected_date=selected_date)
     if request.GET.get("export") == "xlsx" and not date_form.errors:

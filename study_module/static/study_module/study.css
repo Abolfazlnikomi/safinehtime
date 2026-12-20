@@ -84,8 +84,6 @@
 .study-form .errorlist { margin: 4px 0 0; padding: 7px; border-radius: 8px; background: #fff1f5; color: #97234b; font-size: .75rem; }
 .study-reports { display: grid; min-width: 0; gap: 12px; container-type: inline-size; }
 .study-report-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-.study-report-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px; }
-.study-report-date .study-field { flex: 0 1 185px; }
 .study-periods { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; border: 1px solid var(--study-line); border-radius: 12px; background: #fff; }
 .study-periods a { padding: 6px 8px; border-radius: 8px; color: var(--study-muted); font-size: .72rem; font-weight: 800; }
 .study-periods a[aria-current] { background: #ebe0ff; color: #5129a5; }

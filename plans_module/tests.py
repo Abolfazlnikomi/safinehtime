@@ -235,6 +235,36 @@ class PlansModuleTests(TestCase):
             self.client.get(reverse("plans_module:edit", args=[entry.pk])).status_code, 403
         )
 
+    def test_quick_add_opens_friday_for_selected_student_and_saves_there(self):
+        self.client.force_login(self.consultant_user)
+        board_url = reverse("plans_module:board")
+        week = current_week_start() + timedelta(days=7)
+        friday = week + timedelta(days=6)
+        params = {"week": week.isoformat(), "student": self.second_student.pk}
+        board = self.client.get(board_url, params)
+        self.assertContains(board, 'class="weekly-day-add"', count=7)
+        self.assertContains(board, f"&amp;add={friday.isoformat()}#weekly-plan-title")
+
+        quick_url = f"{board_url}?week={week.isoformat()}&student={self.second_student.pk}&add={friday.isoformat()}"
+        quick = self.client.get(quick_url)
+        self.assertContains(quick, "افزودن برنامه جمعه")
+        self.assertContains(quick, 'aria-hidden="false" data-has-form-errors="false"')
+        form = quick.context["form"]
+        self.assertEqual(form["activity_type"].value(), ActivityType.SUBJECT)
+        self.assertEqual(form["target_students"].value(), [self.second_student.pk])
+        saved = self.client.post(quick_url, self.plan_payload(
+            scheduled_date=form["scheduled_date"].value(),
+            activity_type=form["activity_type"].value(),
+            target_students=form["target_students"].value(),
+        ), follow=True)
+        entry = PlanEntry.objects.get()
+        self.assertEqual(entry.student, self.second_student)
+        self.assertEqual(entry.scheduled_date, friday)
+        self.assertEqual(saved.context["board_days"][-1]["entries"], [entry])
+        self.assertIsNone(saved.context["quick_add_day"])
+        unrelated_day = self.client.get(board_url, {**params, "add": (week - timedelta(days=1)).isoformat()})
+        self.assertIsNone(unrelated_day.context["quick_add_day"])
+
     def test_board_groups_activities_by_day_in_time_order(self):
         week = current_week_start() - timedelta(days=7)
         later = PlanEntry.objects.create(
