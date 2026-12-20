@@ -161,6 +161,8 @@ document.addEventListener('DOMContentLoaded', function () {
             event.preventDefault();
             const button = form.querySelector('button');
             button.disabled = true;
+            const feedback = form.querySelector('[role="alert"]');
+            feedback.textContent = '';
             try {
                 const response = await fetch(form.action, {
                     method: 'POST',
@@ -181,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ring.nextElementSibling.querySelector('b').textContent = toPersianDigits(done + ' از ' + total);
                 }
             } catch (error) {
-                form.submit();
+                feedback.textContent = 'وضعیت مشخص نیست. صفحه را تازه کن و دوباره بررسی کن.';
             } finally {
                 button.disabled = false;
             }

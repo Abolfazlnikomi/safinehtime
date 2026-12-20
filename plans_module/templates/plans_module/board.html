@@ -3,7 +3,7 @@
 {% block title %}برنامه شخصی | فانوس{% endblock %}
 {% block page_title %}{% if is_student_view %}برنامه شخصی من{% else %}مدیریت برنامه‌ها{% endif %}{% endblock %}
 {% block breadcrumb %}برنامه هفتگی{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week4">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week5">{% endblock %}
 
 {% block content %}
 <div class="plans-shell space-y-6">
@@ -109,7 +109,7 @@
                     <article class="plan-block color-{{ entry.color }}{% if entry.is_completed_this_week %} is-completed{% endif %}" data-entry-id="{{ entry.pk }}">
                         <div class="plan-block-top">
                             <span class="plan-clock"><i class="fa-regular fa-clock" aria-hidden="true"></i> <bdi dir="ltr">{{ entry.start_label }} – {{ entry.end_label }}</bdi></span>
-                            <span class="plan-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> انجام‌شده</span>
+                            {% if not is_student_view %}<span class="plan-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> انجام‌شده</span>{% endif %}
                         </div>
                         <h4>{{ entry.display_title }}</h4>
                         {% if entry.subject_id and entry.title %}<p class="plan-block-meta">{{ entry.title }}</p>{% endif %}
@@ -121,7 +121,8 @@
                             <form method="post" action="{% url 'plans_module:toggle_completion' entry.pk %}" data-completion-form>
                                 {% csrf_token %}
                                 <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
-                                <button type="submit" aria-label="انجام شد: {{ entry.display_title }}" title="انجام شد" aria-pressed="{{ entry.is_completed_this_week|yesno:'true,false' }}"><i class="fa-solid fa-check" aria-hidden="true"></i><span>انجام شد</span></button>
+                                <button type="submit" aria-label="انجام شد: {{ entry.display_title }}" aria-pressed="{{ entry.is_completed_this_week|yesno:'true,false' }}"><i class="fa-solid fa-check" aria-hidden="true"></i>انجام شد</button>
+                                <small role="alert"></small>
                             </form>
                             {% endif %}
                             {% if user.is_superuser or user.role == 'ADMIN' or entry.assigned_by_id == user.id and user.role == 'CONSULTANT' or is_student_view and entry.source == 'SELF' %}
@@ -188,4 +189,4 @@
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week4"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week5"></script>{% endblock %}

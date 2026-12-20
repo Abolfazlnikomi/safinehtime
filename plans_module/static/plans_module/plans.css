@@ -163,7 +163,13 @@
 .plan-block-notes { white-space: pre-line; }
 .plan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 6px; font-size: .76rem; }
 .plan-actions button { cursor: pointer; }
-.plan-actions button[aria-pressed="true"] { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.plan-actions [data-completion-form] { flex: 0 0 100%; }
+.plan-actions [data-completion-form] button { width: 100%; min-height: 40px; font-weight: 800; border-color: #a5b4fc; color: #3730a3; }
+.plan-actions [data-completion-form] i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid #818cf8; border-radius: 5px; font-size: 11px; }
+.plan-actions button[aria-pressed="false"] i::before { visibility: hidden; }
+.plan-actions button[aria-pressed="true"] { border-color: #047857; background: #047857; color: white; }
+.plan-actions button[aria-pressed="true"] i { border-color: white; }
+.plan-actions [data-completion-form] small { color: #be123c; }
 .plan-actions .plan-action-delete { color: #be123c; }
 .plan-clock i, .plan-actions span { display:none; }
 .plan-actions { gap:3px; }
