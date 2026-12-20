@@ -18,16 +18,46 @@
     </div>
     <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><span>گزارش دانش‌آموز</span></div>
   </header>
+  <section class="study-card study-registered-days" id="study-days" aria-labelledby="study-days-title">
+    <header class="study-report-header">
+      <div><h2 id="study-days-title">روزهای ثبت‌شده</h2><p>برای دیدن درس‌ها و مدت مطالعه، یک روز را انتخاب کنید.</p></div>
+      <nav class="study-periods" aria-label="بازه روزهای ثبت‌شده">
+        {% for key,label in periods.items %}<a href="?period={{ key }}#study-days" {% if key == period %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+      </nav>
+    </header>
+    {% if registered_days.object_list %}
+    <ul class="study-day-list">
+      {% for day in registered_days %}
+      <li>
+        <a class="study-day-link" href="?period={{ period }}&amp;days_page={{ registered_days.number }}&amp;date={{ day.date_label|urlencode }}#study-sessions" {% if day.studied_on == selected_date %}aria-current="date"{% endif %}>
+          <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+          <span><time datetime="{{ day.studied_on|date:'Y-m-d' }}">{{ day.date_label }}</time><small>{{ day.count_label }} جلسه · {{ day.duration }}</small></span>
+          <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="study-days-empty">در این بازه روزی ثبت نشده است. برای بررسی تاریخ‌های قدیمی‌تر، بازه «همهٔ زمان‌ها» را انتخاب کنید.</p>
+    {% endif %}
+    {% if registered_days.has_other_pages %}
+    <nav class="study-pagination" aria-label="صفحه‌های روزهای ثبت‌شده">
+      {% if registered_days.has_previous %}<a href="?period={{ period }}&amp;days_page={{ registered_days.previous_page_number }}#study-days">روزهای جدیدتر</a>{% endif %}
+      <span>صفحه {{ registered_days.number }} از {{ registered_days.paginator.num_pages }}</span>
+      {% if registered_days.has_next %}<a href="?period={{ period }}&amp;days_page={{ registered_days.next_page_number }}#study-days">روزهای قدیمی‌تر</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
   <section class="study-reports" aria-labelledby="study-summary-title">
     <header class="study-report-header">
       <div><h2 id="study-summary-title">خلاصه مطالعه</h2><p>نمای کلی فعالیت · {{ study_summary.period }}</p></div>
-      <nav class="study-periods" aria-label="بازه گزارش مطالعه">{% for key,label in periods.items %}<a href="?period={{ key }}" {% if key == period and not selected_date %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
     </header>
     <form method="get" class="study-card study-report-date">
       <input type="hidden" name="period" value="{{ period }}">
+      <input type="hidden" name="days_page" value="{{ registered_days.number }}">
       <div class="study-field">{{ date_form.date.label_tag }}{{ date_form.date }}{{ date_form.date.errors }}</div>
       <button class="study-button study-neon-button" type="submit">نمایش گزارش روزانه</button>
-      {% if date_form.is_bound %}<a class="study-back" href="?period={{ period }}">حذف فیلتر تاریخ</a>{% endif %}
+      {% if date_form.is_bound %}<a class="study-back" href="?period={{ period }}&amp;days_page={{ registered_days.number }}">حذف فیلتر تاریخ</a>{% endif %}
     </form>
     <dl class="study-stats">
       <div><dt><i class="fa-regular fa-clock" aria-hidden="true"></i> زمان مطالعه</dt><dd>{{ study_summary.total }}</dd></div>
@@ -36,8 +66,9 @@
     </dl>
     {% include "study_module/_charts.html" %}
   </section>
-  <section class="study-card study-history" aria-labelledby="study-sessions-title">
-    <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">{% if selected_date %}جلسه‌های روز انتخابی{% else %}جلسه‌های بازه انتخابی{% endif %}</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
+  <section class="study-card study-history" id="study-sessions" aria-labelledby="study-sessions-title" tabindex="-1">
+    <header class="study-section-heading"><span class="study-icon study-icon-mint"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2 id="study-sessions-title">{% if selected_date %}جلسه‌های روز انتخابی · {{ study_summary.period }}{% else %}جلسه‌های بازه انتخابی{% endif %}</h2><p>تاریخ و مدت مطالعه هر درس</p></div></header>
+    {% if selected_date %}<a class="study-back study-days-back" href="#study-days"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> برگشت به روزهای ثبت‌شده</a>{% endif %}
     {% if history.object_list %}
     <ul class="study-session-list">
       {% for session in history %}
@@ -49,9 +80,9 @@
     {% endif %}
     {% if history.has_other_pages %}
     <nav class="study-pagination" aria-label="صفحه‌های جلسه‌های مطالعه">
-      {% if history.has_previous %}<a href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.previous_page_number }}">قبلی</a>{% endif %}
+      {% if history.has_previous %}<a href="?period={{ period }}&amp;days_page={{ registered_days.number }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.previous_page_number }}#study-sessions">قبلی</a>{% endif %}
       <span>صفحه {{ history.number }} از {{ history.paginator.num_pages }}</span>
-      {% if history.has_next %}<a href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.next_page_number }}">بعدی</a>{% endif %}
+      {% if history.has_next %}<a href="?period={{ period }}&amp;days_page={{ registered_days.number }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;page={{ history.next_page_number }}#study-sessions">بعدی</a>{% endif %}
     </nav>
     {% endif %}
   </section>

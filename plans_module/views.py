@@ -1,6 +1,7 @@
 import uuid
 from collections import defaultdict
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 import jdatetime
 
@@ -17,7 +18,7 @@ from auth_module.decorators import role_required
 from auth_module.models import UserRole
 
 from .forms import PlanEntryForm, StaffPlanEntryForm
-from .models import MINUTES_PER_DAY, ActivityType, PlanCompletion, PlanEntry, PlanSource, clock_label
+from .models import ActivityType, PlanCompletion, PlanEntry, PlanSource, clock_label
 from .services import (
     can_manage_entry,
     current_week_start,
@@ -96,30 +97,24 @@ def _board_context(student, week_start):
     total_minutes = 0
     completed_count = 0
     for entry in entries:
-        entry.start_percent = f"{entry.start_minute / MINUTES_PER_DAY:.6%}"
-        entry.duration_percent = f"{entry.duration_minutes / MINUTES_PER_DAY:.6%}"
         entry.is_completed_this_week = entry.pk in completed_ids
-        grouped[entry.weekday].append(entry)
+        grouped[entry.scheduled_date].append(entry)
         total_minutes += entry.duration_minutes
         completed_count += int(entry.is_completed_this_week)
 
     today = timezone.localdate()
-    calendar_days = []
+    board_days = []
     for value, label in enumerate(JALALI_WEEKDAYS):
         gregorian_date = week_start + timedelta(days=value)
         jalali_date = jdatetime.date.fromgregorian(date=gregorian_date)
-        calendar_days.append(
+        board_days.append(
             {
                 "value": value,
                 "label": label,
                 "date": gregorian_date,
-                "jalali_day": str(jalali_date.day).translate(PERSIAN_DIGITS),
-                "jalali_month": JALALI_MONTHS[jalali_date.month - 1],
                 "jalali_full": jalali_date.strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
-                "grid_row": value + 2,
-                "entries": grouped[value],
+                "entries": grouped[gregorian_date],
                 "is_today": gregorian_date == today,
-                "is_friday": value == 6,
             }
         )
     first_jalali = jdatetime.date.fromgregorian(date=week_start)
@@ -140,11 +135,8 @@ def _board_context(student, week_start):
             f"{last_jalali.day} {JALALI_MONTHS[last_jalali.month - 1]} {last_jalali.year}"
         )
     return {
-        "board_days": calendar_days,
-        "calendar_days": calendar_days,
-        "slot_hours": range(24),
+        "board_days": board_days,
         "week_start": week_start,
-        "week_start_jalali": first_jalali.strftime("%Y/%m/%d").translate(PERSIAN_DIGITS),
         "week_month_title": month_title.translate(PERSIAN_DIGITS),
         "week_range_title": week_range_title.translate(PERSIAN_DIGITS),
         "is_current_week": week_start == current_week_start(today),
@@ -270,6 +262,14 @@ def plan_board(request):
     }
     if selected_student:
         context.update(_board_context(selected_student, selected_week))
+        if not is_student:
+            filters = {"student": selected_student.pk}
+            if search_query:
+                filters["q"] = search_query
+            for key in ("province", "school"):
+                if location[f"selected_{key}"]:
+                    filters[key] = location[f"selected_{key}"]
+            context["week_filters"] = "&" + urlencode(filters)
     return render(request, "plans_module/board.html", context)
 
 
@@ -317,12 +317,13 @@ def plan_delete(request, pk):
     if not can_manage_entry(request.user, entry):
         raise PermissionDenied("اجازه حذف این برنامه را ندارید.")
     student_id = entry.student_id
+    week = current_week_start(entry.scheduled_date).isoformat()
     entry.delete()
     messages.success(request, "آیتم برنامه حذف شد.")
-    url = reverse("plans_module:board")
+    url = f"{reverse('plans_module:board')}?week={week}"
     if request.user.role != UserRole.STUDENT or request.user.is_superuser:
-        url += f"?student={student_id}"
-    return redirect(url)
+        url += f"&student={student_id}"
+    return redirect(f"{url}#weekly-plan-title")
 
 
 @role_required(UserRole.STUDENT)

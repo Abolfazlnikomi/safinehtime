@@ -157,6 +157,33 @@
 .study-staff-report .study-session-title time { margin-top: 4px; }
 .study-staff-report .study-duration { background: #f2effb; color: #7055a5; border: 1px solid #e9e2f6; border-radius: 10px; padding: 7px 10px; }
 .study-staff-report .study-history .study-glass-empty { margin-top: 18px; }
+.study-registered-days, .study-detail .study-history { scroll-margin-top: 6rem; }
+.study-day-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.study-day-link {
+  display: grid;
+  height: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  color: #4338ca;
+  text-decoration: none;
+}
+.study-day-link:is(:hover, :focus-visible, [aria-current="date"]) { border-color: #818cf8; background: #eef2ff; }
+.study-day-link time { display: block; font-size: .9rem; font-weight: 800; }
+.study-day-link small { display: block; margin-top: 3px; color: #475569; font-size: .76rem; }
+.study-days-empty { margin-top: 16px; padding: 14px; border-radius: 12px; background: #f8fafc; color: #475569; font-size: .85rem; }
+.study-detail .study-days-back { margin-top: 12px; }
 @container (max-width: 650px) {
   .study-staff-report .study-chart-grid { grid-template-columns: minmax(0, 1fr); }
 }

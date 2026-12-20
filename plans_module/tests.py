@@ -127,8 +127,8 @@ class PlansModuleTests(TestCase):
         response = self.client.post(reverse("plans_module:board"), payload, follow=True)
         entries = PlanEntry.objects.filter(scheduled_date=friday, weekday=PlanEntry.Weekday.FRIDAY)
         self.assertEqual(list(entries.values_list("start_minute", "end_minute")), [(385, 430), (1415, 1440)])
-        self.assertContains(response, "از شنبه تا جمعه")
-        self.assertContains(response, "23:35")
+        self.assertEqual(response.context["board_days"][-1]["entries"], list(entries))
+        self.assertContains(response, "23:35 – 24:00")
         self.assertEqual(response.context["total_hours"], "۰۱:۱۰")
         entry = entries.first()
         url = reverse("plans_module:edit", args=[entry.pk])
@@ -235,19 +235,40 @@ class PlansModuleTests(TestCase):
             self.client.get(reverse("plans_module:edit", args=[entry.pk])).status_code, 403
         )
 
-    def test_board_uses_fixed_grid_rows_and_jalali_calendar(self):
-        PlanEntry.objects.create(
+    def test_board_groups_activities_by_day_in_time_order(self):
+        week = current_week_start() - timedelta(days=7)
+        later = PlanEntry.objects.create(
             student=self.student,
             subject=self.math,
             activity_type=ActivityType.SUBJECT,
-            scheduled_date=current_week_start(),
+            scheduled_date=week,
             weekday=0,
             start_minute=8 * 60,
             end_minute=9 * 60,
             assigned_by=self.student_user,
         )
+        earlier = PlanEntry.objects.create(
+            student=self.student,
+            activity_type=ActivityType.REST,
+            title="استراحت صبح",
+            scheduled_date=week,
+            weekday=0,
+            start_minute=7 * 60 + 30,
+            end_minute=8 * 60,
+            assigned_by=self.student_user,
+        )
+        PlanCompletion.objects.create(entry=earlier, week_start=week)
         self.client.force_login(self.student_user)
-        response = self.client.get(reverse("plans_module:board"))
-        self.assertContains(response, "تقویم برنامه‌ریزی")
-        self.assertContains(response, "grid-row: 2;")
+        response = self.client.get(reverse("plans_module:board"), {"week": week.isoformat()})
+        self.assertEqual(len(response.context["board_days"]), 7)
+        self.assertEqual(response.context["board_days"][0]["entries"], [earlier, later])
+        self.assertContains(response, "weekly-plan-day")
+        self.assertContains(response, "07:30 – 08:00")
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(response, reverse("plans_module:edit", args=[earlier.pk]))
+        self.assertContains(response, "برنامه‌ای ثبت نشده است.", count=6)
         self.assertContains(response, "هفته جاری")
+        self.assertRedirects(
+            self.client.post(reverse("plans_module:delete", args=[earlier.pk])),
+            f"{reverse('plans_module:board')}?week={week.isoformat()}#weekly-plan-title",
+        )

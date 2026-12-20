@@ -45,7 +45,7 @@
                 </label>
                 <div class="student-card-avatar">{{ student.user.first_name|first|default:student.user.username|first }}</div>
                 <div class="student-card-info"><b>{{ student.user.get_full_name|default:student.user.username }}</b><small>{{ student.field.grade.title }} · {{ student.field.title }}</small></div>
-                <a href="?student={{ student.pk }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_province %}&province={{ selected_province }}{% endif %}{% if selected_school %}&school={{ selected_school }}{% endif %}" class="student-view-action" title="دیدن برنامه"><i class="fa-solid fa-arrow-left"></i></a>
+                <a href="?student={{ student.pk }}{% if week_start %}&amp;week={{ week_start|date:'Y-m-d' }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if selected_province %}&amp;province={{ selected_province }}{% endif %}{% if selected_school %}&amp;school={{ selected_school }}{% endif %}#weekly-plan-title" class="student-view-action" aria-label="دیدن برنامه {{ student.user.get_full_name|default:student.user.username }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
             </article>
             {% empty %}<div class="empty-inline"><i class="fa-solid fa-user-slash"></i>دانش‌آموزی در محدوده دسترسی شما پیدا نشد.</div>{% endfor %}
         </div>
@@ -64,76 +64,68 @@
         <article class="overview-card progress-card"><div class="progress-ring" style="--progress: {{ completion_percent }}"><span>{{ completion_percent }}٪</span></div><div><b>{{ completed_count }} از {{ total_entries }}</b><small>انجام‌شده این هفته</small></div></article>
     </section>
 
-    <section class="jalali-calendar glass-panel" data-aos="fade-up" aria-labelledby="jalali-calendar-title">
-        <div class="calendar-topbar">
-            <div class="calendar-title">
-                <span><i class="fa-regular fa-calendar"></i></span>
+    <section class="weekly-plan" aria-labelledby="weekly-plan-title">
+        <header class="weekly-plan-heading">
+            <div class="weekly-plan-title">
+                <span class="weekly-plan-icon"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
                 <div>
-                    <small>تقویم فارسی{% if is_current_week %} · هفته جاری{% endif %}</small>
-                    <h2 id="jalali-calendar-title">تقویم برنامه‌ریزی</h2>
-                    <p>{{ week_range_title }}</p>
+                    <h2 id="weekly-plan-title">برنامه هفتگی {{ selected_student.user.get_full_name|default:selected_student.user.username }}</h2>
+                    <p>{{ week_range_title }}{% if is_current_week %} · هفته جاری{% endif %}</p>
                 </div>
             </div>
-            <nav class="calendar-navigation" aria-label="جابجایی بین هفته‌ها">
-                <a href="?week={{ previous_week }}{% if not is_student_view %}&student={{ selected_student.pk }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_province %}&province={{ selected_province }}{% endif %}{% if selected_school %}&school={{ selected_school }}{% endif %}" title="هفته قبل" aria-label="هفته قبل"><i class="fa-solid fa-chevron-right"></i></a>
+            <nav class="weekly-plan-nav" aria-label="جابجایی بین هفته‌ها">
+                <a href="?week={{ previous_week }}{{ week_filters }}#weekly-plan-title" aria-label="هفته قبل"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
                 <span>{{ week_month_title }}</span>
-                <a href="?week={{ next_week }}{% if not is_student_view %}&student={{ selected_student.pk }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_province %}&province={{ selected_province }}{% endif %}{% if selected_school %}&school={{ selected_school }}{% endif %}" title="هفته بعد" aria-label="هفته بعد"><i class="fa-solid fa-chevron-left"></i></a>
-                {% if not is_current_week %}<a href="?week={{ current_week }}{% if not is_student_view %}&student={{ selected_student.pk }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="calendar-today">هفته جاری</a>{% endif %}
+                <a href="?week={{ next_week }}{{ week_filters }}#weekly-plan-title" aria-label="هفته بعد"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+                {% if not is_current_week %}<a href="?week={{ current_week }}{{ week_filters }}#weekly-plan-title" class="weekly-plan-current">هفته جاری</a>{% endif %}
             </nav>
-        </div>
-        <div class="calendar-week" role="list" aria-label="روزهای هفته {{ week_range_title }}">
-            {% for day in calendar_days %}
-            <article class="calendar-day{% if day.is_today %} is-today{% endif %}{% if day.is_friday %} friday{% endif %}" role="listitem">
-                <span>{{ day.label }}</span>
-                <b>{{ day.jalali_day }}</b>
-                <small>{{ day.jalali_month }}</small>
-                {% if day.is_today %}<i>امروز</i>{% endif %}
-            </article>
+        </header>
+        <div class="weekly-plan-days">
+            {% for day in board_days %}
+            <section class="weekly-plan-day{% if day.is_today %} is-today{% endif %}" aria-labelledby="plan-day-{{ day.value }}">
+                <header class="weekly-day-heading">
+                    <h3 id="plan-day-{{ day.value }}">{{ day.label }}</h3>
+                    <time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.jalali_full }}</time>
+                    {% if day.is_today %}<span class="weekly-today-badge">امروز</span>{% endif %}
+                </header>
+                {% if day.entries %}
+                <ul class="weekly-day-entries">
+                    {% for entry in day.entries %}
+                    <li class="plan-block color-{{ entry.color }}{% if entry.is_completed_this_week %} is-completed{% endif %}" data-entry-id="{{ entry.pk }}">
+                        <div class="plan-block-top">
+                            <span class="plan-clock"><i class="fa-regular fa-clock" aria-hidden="true"></i> <bdi dir="ltr">{{ entry.start_label }} – {{ entry.end_label }}</bdi></span>
+                            <span class="plan-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> انجام‌شده</span>
+                        </div>
+                        <h4>{{ entry.display_title }}</h4>
+                        <p class="plan-block-meta">{{ entry.get_activity_type_display }} · {{ entry.get_source_display }}</p>
+                        {% if entry.notes %}<p class="plan-block-notes">{{ entry.notes }}</p>{% endif %}
+                        {% if is_student_view or user.is_superuser or user.role == 'ADMIN' or entry.assigned_by_id == user.id and user.role == 'CONSULTANT' %}
+                        <div class="plan-actions">
+                            {% if is_student_view %}
+                            <form method="post" action="{% url 'plans_module:toggle_completion' entry.pk %}" data-completion-form>
+                                {% csrf_token %}
+                                <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
+                                <button type="submit" aria-pressed="{{ entry.is_completed_this_week|yesno:'true,false' }}"><i class="fa-solid fa-check" aria-hidden="true"></i> انجام شد</button>
+                            </form>
+                            {% endif %}
+                            {% if user.is_superuser or user.role == 'ADMIN' or entry.assigned_by_id == user.id and user.role == 'CONSULTANT' or is_student_view and entry.source == 'SELF' %}
+                            <a href="{% url 'plans_module:edit' entry.pk %}"><i class="fa-solid fa-pen" aria-hidden="true"></i> ویرایش</a>
+                            <form method="post" action="{% url 'plans_module:delete' entry.pk %}" onsubmit="return confirm('این آیتم از برنامه حذف شود؟')">
+                                {% csrf_token %}
+                                <button type="submit" class="plan-action-delete"><i class="fa-solid fa-trash" aria-hidden="true"></i> حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="weekly-day-empty"><i class="fa-regular fa-calendar" aria-hidden="true"></i> برنامه‌ای ثبت نشده است.</p>
+                {% endif %}
+            </section>
             {% endfor %}
         </div>
-    </section>
-
-    <section class="schedule-panel glass-panel" id="fullscreen-plan" data-aos="fade-up">
-        <div class="schedule-heading">
-            <div><span class="mini-icon blue"><i class="fa-solid fa-calendar-days"></i></span><div><span class="step-kicker">مرحله ۲</span><h2>برنامه هفتگی {{ selected_student.user.get_full_name|default:selected_student.user.username }}</h2><p>از شنبه تا جمعه</p></div></div>
-            <button type="button" class="plan-fullscreen-toggle" onclick="document.getElementById('fullscreen-plan').classList.toggle('plan-expanded'); this.setAttribute('aria-pressed', document.getElementById('fullscreen-plan').classList.contains('plan-expanded'))" aria-pressed="false"><i class="fa-solid fa-expand"></i> نمایش تمام صفحه / بازگشت</button>
-            <div class="schedule-week-control">
-                <span><i class="fa-regular fa-calendar-check"></i></span>
-                <div><small>بازه نمایش</small><b>{{ week_range_title }}</b></div>
-            </div>
-        </div>
-        <div class="schedule-scroll">
-            <div class="schedule-grid">
-                <div class="schedule-header schedule-label-cell">روز / ساعت</div>
-                {% for hour in slot_hours %}<div class="schedule-header"><bdi>{{ hour|stringformat:"02d" }}:00</bdi></div>{% endfor %}
-                {% for day in board_days %}
-                <div class="day-label {% if day.is_today %}today{% endif %}" style="grid-row: {{ day.grid_row }};"><b>{{ day.label }}</b><small>{{ day.jalali_full }}</small>{% if day.is_today %}<span>امروز</span>{% endif %}</div>
-                <div class="schedule-timeline" style="grid-row: {{ day.grid_row }};">
-                {% for hour in slot_hours %}<div class="hour-cell {% if day.is_today %}today-row{% endif %}" aria-hidden="true"></div>{% endfor %}
-                {% for entry in day.entries %}
-                <article class="plan-block color-{{ entry.color }} {% if entry.is_completed_this_week %}is-completed{% endif %}" style="--plan-start: {{ entry.start_percent }}; --plan-duration: {{ entry.duration_percent }};" data-entry-id="{{ entry.pk }}" tabindex="0" title="{{ entry.display_title }} · {{ entry.start_label }} تا {{ entry.end_label }}">
-                    <div class="plan-block-content">
-                        <span class="plan-type-icon">
-                            {% if entry.activity_type == 'SUBJECT' %}<i class="fa-solid fa-book-open"></i>{% elif entry.activity_type == 'FREE' %}<i class="fa-solid fa-mug-hot"></i>{% elif entry.activity_type == 'ENTERTAINMENT' %}<i class="fa-solid fa-gamepad"></i>{% elif entry.activity_type == 'LEARNING' %}<i class="fa-solid fa-lightbulb"></i>{% elif entry.activity_type == 'REST' %}<i class="fa-solid fa-bed"></i>{% else %}<i class="fa-solid fa-star"></i>{% endif %}
-                        </span>
-                        <div class="plan-block-text"><b>{{ entry.display_title }}</b><small><bdi>{{ entry.start_label }}</bdi> تا <bdi>{{ entry.end_label }}</bdi> · {{ entry.get_source_display }}</small>{% if entry.notes %}<p>{{ entry.notes|truncatechars:65 }}</p>{% endif %}</div>
-                    </div>
-                    <div class="plan-actions">
-                        {% if is_student_view %}
-                        <form method="post" action="{% url 'plans_module:toggle_completion' entry.pk %}" data-completion-form>{% csrf_token %}<input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}"><button type="submit" title="تغییر وضعیت انجام"><i class="fa-solid fa-check"></i></button></form>
-                        {% endif %}
-                        {% if user.is_superuser or user.role == 'ADMIN' or entry.assigned_by_id == user.id and user.role == 'CONSULTANT' or is_student_view and entry.source == 'SELF' %}
-                        <a href="{% url 'plans_module:edit' entry.pk %}" title="ویرایش"><i class="fa-solid fa-pen"></i></a>
-                        <form method="post" action="{% url 'plans_module:delete' entry.pk %}" onsubmit="return confirm('این آیتم از برنامه حذف شود؟')">{% csrf_token %}<button type="submit" title="حذف"><i class="fa-solid fa-trash"></i></button></form>
-                        {% endif %}
-                    </div>
-                </article>
-                {% endfor %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        <div class="schedule-legend"><span><i class="dot blue"></i>درس</span><span><i class="dot violet"></i>یادگیری</span><span><i class="dot emerald"></i>زمان آزاد</span><span><i class="fa-solid fa-check-circle text-emerald-500"></i>انجام‌شده</span><small>برای دیدن ساعت‌های بعد، جدول را افقی حرکت بده.</small></div>
     </section>
     {% else %}
     <section class="glass-panel empty-state"><span><i class="fa-regular fa-calendar-xmark"></i></span><h2>هنوز جدولی برای نمایش نیست</h2><p>{% if is_student_view %}ابتدا پروفایل تحصیلی شما باید تکمیل شود.{% else %}دانش‌آموزی در محدوده شما وجود ندارد.{% endif %}</p></section>

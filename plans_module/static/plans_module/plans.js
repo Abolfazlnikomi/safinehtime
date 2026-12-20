@@ -141,7 +141,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 if (!response.ok) throw new Error('Request failed');
                 const data = await response.json();
-                document.querySelector(`[data-entry-id="${data.entry_id}"]`)?.classList.toggle('is-completed', data.completed);
+                form.closest('[data-entry-id]')?.classList.toggle('is-completed', data.completed);
+                button.setAttribute('aria-pressed', String(data.completed));
             } catch (error) {
                 form.submit();
             } finally {

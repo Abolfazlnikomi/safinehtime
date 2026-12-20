@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -16,7 +17,10 @@ from auth_module.models import UserRole
 
 from .forms import StudyReportDateForm, StudySessionForm
 from .models import StudySession
-from .services import DEFAULT_PERIOD, PERIODS, duration_label, period_sessions, study_summary, subject_colors
+from .services import (
+    DEFAULT_PERIOD, PERIODS, duration_label, period_sessions, persian_number,
+    report_period_label, study_summary, subject_colors,
+)
 
 
 def check_student(user):
@@ -71,6 +75,14 @@ def report_detail(request, student_id):
     history = Paginator(sessions, 25).get_page(request.GET.get("page"))
     for session in history:
         session.duration_label = duration_label(session.duration_minutes)
+    days = period_sessions(student.user, period).values("studied_on").annotate(
+        minutes=Sum("duration_minutes"), session_count=Count("pk"),
+    ).order_by("-studied_on")
+    registered_days = Paginator(days, 12).get_page(request.GET.get("days_page"))
+    for day in registered_days:
+        day["date_label"] = report_period_label(period, day["studied_on"])
+        day["duration"] = duration_label(day["minutes"])
+        day["count_label"] = persian_number(day["session_count"])
     return render(request, "study_module/report_detail.html", {
         "student": student,
         "history": history,
@@ -79,6 +91,7 @@ def report_detail(request, student_id):
         "periods": PERIODS,
         "date_form": date_form,
         "selected_date": selected_date,
+        "registered_days": registered_days,
     })
 
 
