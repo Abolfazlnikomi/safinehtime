@@ -4,12 +4,16 @@
 {% block page_title %}گزارش مطالعه{% endblock %}
 {% block content %}
 <div class="study-ui study-page study-staff-report study-detail">
+  {% if personal %}
+  <a class="study-back" href="{% url 'study_module:index' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به مطالعه من</a>
+  {% else %}
   <a class="study-back" href="{% url 'study_module:reports' %}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> بازگشت به دانش‌آموزان</a>
+  {% endif %}
   <header class="study-banner study-glass-hero">
     <div class="study-banner-copy">
       <span class="study-kicker"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> گزارش اختصاصی مطالعه</span>
       <h1>{{ student.user.get_full_name|default:student.user.username }}</h1>
-      <p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p>
+      {% if student.field_id %}<p>{{ student.province }} · {{ student.field.grade.title }} · {{ student.field.title }}</p>{% endif %}
       {% if not date_form.errors %}<a class="study-button study-neon-button" href="?period={{ period }}{% if selected_date %}&amp;date={{ study_summary.period|urlencode }}{% endif %}&amp;export=xlsx"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> دانلود اکسل گزارش</a>{% endif %}
     </div>
     <div class="study-hero-metric"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><span>گزارش دانش‌آموز</span></div>

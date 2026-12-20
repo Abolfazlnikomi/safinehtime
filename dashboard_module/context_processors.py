@@ -7,6 +7,7 @@ from django.utils.dateparse import parse_datetime
 from auth_module.models import UserRole
 from blog_module.models import Post
 from news_module.models import Article
+from ticketing_module.notifications import ticket_notifications
 from .schedule import event_notification, scheduled_events
 
 
@@ -69,6 +70,7 @@ def fanous_shell(request):
         }
         for item in articles
     ]
+    items.extend(ticket_notifications(request.user, last_seen, now))
     items.sort(key=lambda item: item["published_at"], reverse=True)
 
     events = scheduled_events(request.user, now)

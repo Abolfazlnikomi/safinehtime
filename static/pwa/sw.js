@@ -152,20 +152,22 @@ self.addEventListener("fetch", event => {
 self.addEventListener("push", event => {
     let payload = {};
     try { payload = event.data ? event.data.json() : {}; } catch {}
+    const ticket = /^\/tickets\/(?:\d+\/)?$/.test(payload.url);
     event.waitUntil(self.registration.showNotification(payload.title || "فانوس", {
         body: payload.body || "اعلان تازه‌ای در سامانه داری.",
         icon: "/static/pwa/icon-192.png",
         badge: "/static/pwa/icon-192.png",
-        tag: "fanous-updates",
+        tag: ticket ? "fanous-" + payload.url : "fanous-updates",
         dir: "rtl", lang: "fa",
-        data: {url: "/dashboard/"}
+        data: {url: ticket ? payload.url : "/dashboard/"}
     }));
 });
 
 self.addEventListener("notificationclick", event => {
     event.notification.close();
     event.waitUntil((async () => {
-        const target = new URL("/dashboard/", self.location.origin).href;
+        const path = event.notification.data?.url;
+        const target = new URL(/^\/tickets\/(?:\d+\/)?$/.test(path) ? path : "/dashboard/", self.location.origin).href;
         const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true});
         for (const window of windows) {
             if (window.url === target) return window.focus();

@@ -117,6 +117,36 @@ class TicketingFlowTests(TestCase):
         )
         return ticket, message
 
+    def test_ticket_alerts_respect_approval_scope_and_sender(self):
+        from django.utils import timezone
+        from .notifications import ticket_notifications
+
+        since = timezone.now()
+        ticket, message = self.create_ticket()
+        def alerts(user):
+            return ticket_notifications(user, since, timezone.now())
+
+        self.assertTrue(alerts(self.moderator))
+        self.assertFalse(alerts(self.consultant_user))
+        since = timezone.now()
+        ticket.current_queue = TicketQueue.CONSULTANT
+        ticket.save()
+        message.moderation_status = ModerationStatus.APPROVED
+        message.reviewed_at = timezone.now()
+        message.save()
+        self.assertEqual(alerts(self.consultant_user)[0]["url"], reverse("ticketing:detail", args=[ticket.pk]))
+        self.assertFalse(alerts(self.student_user))
+        self.assertFalse(alerts(self.psychologist_user))
+        TicketMessage.objects.create(ticket=ticket, sender=self.consultant_user, content="پاسخ خصوصی",
+                                     moderation_status=ModerationStatus.APPROVED)
+        self.assertFalse(alerts(self.other_student_user))
+        self.client.force_login(self.student_user)
+        feed = self.client.get(reverse("notifications_feed")).json()
+        self.assertEqual([item["kind"] for item in feed["notifications"]], ["ticket"])
+        self.assertNotIn("پاسخ خصوصی", str(feed))
+        self.client.post(reverse("notifications_read"))
+        self.assertFalse(self.client.get(reverse("notifications_feed")).json()["notifications"])
+
     def test_student_creates_ticket_in_moderator_queue(self):
         self.client.force_login(self.student_user)
         response = self.client.post(

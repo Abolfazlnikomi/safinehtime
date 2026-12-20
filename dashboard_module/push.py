@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_datetime
 
 from blog_module.models import Post
 from news_module.models import Article
+from ticketing_module.notifications import ticket_notifications
 from .models import PushKey, PushSubscription, RoleAvailability
 from .schedule import event_notification, scheduled_events
 
@@ -24,6 +25,7 @@ def b64url(value):
 def decode_key(value, length):
     if not isinstance(value, str) or len(value) > 160:
         raise ValueError("Invalid key")
+    value = value.rstrip("=").replace("+", "-").replace("/", "_")
     raw = base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
     if len(raw) != length or b64url(raw) != value:
         raise ValueError("Invalid key")
@@ -68,10 +70,11 @@ def notification_changes(subscription, now):
     events = [event_notification(event) for event in scheduled_events(user, now)
               if parse_datetime(event["starts_at"]) <= now + timedelta(hours=24)]
     keys = [event["key"] for event in events]
-    return fresh_content or any(key not in seen for key in keys), keys
+    tickets = ticket_notifications(user, since, now, limit=2)
+    return fresh_content or any(key not in seen for key in keys), keys, tickets
 
 
-def deliver(subscription):
+def deliver(subscription, tickets=None):
     from pywebpush import webpush
     from requests import Session as HTTPSession
 
@@ -82,10 +85,13 @@ def deliver(subscription):
             kwargs["allow_redirects"] = False
             return super().request(method, url, **kwargs)
 
+    payload = {"title": "فانوس", "body": "اعلان تازه‌ای در سامانه داری. برای مشاهده وارد فانوس شو.", "url": "/dashboard/"}
+    if tickets:
+        payload.update(body="پیام تازه‌ای در بخش تیکت‌ها داری.", url=tickets[0]["url"] if len(tickets) == 1 else "/tickets/")
     with PushHTTPSession() as session:
         webpush(
             subscription_info={"endpoint": subscription.endpoint, "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth}},
-            data=json.dumps({"title": "فانوس", "body": "اعلان تازه‌ای در سامانه داری. برای مشاهده وارد فانوس شو.", "url": "/dashboard/"}, ensure_ascii=False),
+            data=json.dumps(payload, ensure_ascii=False),
             vapid_private_key=push_keys().private_key,
             vapid_claims={"sub": settings.WEB_PUSH_SUBJECT},
             ttl=3600,
@@ -106,7 +112,10 @@ def dispatch_once(now=None):
         if not user.is_active or (not user.is_superuser and not RoleAvailability.enabled(user.role)):
             continue
         try:
-            changed, events = notification_changes(subscription, now)
+            changed, events, tickets = notification_changes(subscription, now)
+            if tickets and not deliver(subscription, tickets):
+                subscription.delete()
+                continue
             if changed and not deliver(subscription):
                 subscription.delete()
                 continue

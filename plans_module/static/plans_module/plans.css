@@ -176,8 +176,17 @@
 .plan-actions :is(a,button) { padding:3px; min-width:32px; min-height:34px; }
 .plan-block.is-completed { border-inline-start-color:#059669; background:#ecfdf5; }
 @media (max-width:700px) {
-    .week-table { min-width:1115px; }
-    .week-table tr > th:first-child { width:58px; }
+    .week-table { min-width:865px; }
+    .week-table tr > th:first-child { width:53px; }
+    .week-table :is(th,td) { padding:3px; }
+    .week-table thead th { padding:6px 3px; }
+    .week-table th, .plan-clock { font-size:.73rem; }
+    .week-table td { height:64px; }
+    .week-slot, .week-busy { min-height:56px; }
+    .weekly-plan-day strong, .plan-block h4 { font-size:.84rem; }
+    .weekly-day-add { margin-top:4px; }
+    .plan-block { padding:5px; gap:3px; }
+    .plan-block-meta, .plan-block-notes { font-size:.75rem; }
     .weekly-plan-heading { gap:8px; }
     .weekly-plan-nav { font-size:.74rem; }
     .weekly-plan-icon { display:none; }

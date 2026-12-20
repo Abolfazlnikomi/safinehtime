@@ -10,7 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.contrib.staticfiles import finders
 
 from .models import PushSubscription
-from .push import decode_key, push_keys, valid_endpoint
+from .push import b64url, decode_key, push_keys, valid_endpoint
 
 
 @require_GET
@@ -59,14 +59,14 @@ def push_subscription(request):
         public = decode_key(keys["p256dh"], 65)
         if public[0] != 4:
             raise ValueError
-        decode_key(keys["auth"], 16)
+        auth = decode_key(keys["auth"], 16)
     except (ValueError, TypeError, KeyError, UnicodeError):
         return JsonResponse({"ok": False}, status=400)
     if not request.session.session_key:
         request.session.save()
     existing = PushSubscription.objects.filter(endpoint=endpoint, user=request.user).first()
     defaults = {"user": request.user, "session_key": request.session.session_key,
-                "p256dh": keys["p256dh"], "auth": keys["auth"]}
+                "p256dh": b64url(public), "auth": b64url(auth)}
     if not existing:
         defaults.update(last_checked=timezone.now(), seen_events=[])
     PushSubscription.objects.update_or_create(endpoint=endpoint, defaults=defaults)

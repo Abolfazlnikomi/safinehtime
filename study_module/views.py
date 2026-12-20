@@ -55,6 +55,18 @@ def reports(request):
 @require_GET
 def report_detail(request, student_id):
     student = get_object_or_404(report_students(request.user), pk=student_id)
+    return _study_report(request, student)
+
+
+@role_required(UserRole.STUDENT, allow_superuser=False)
+@require_GET
+def my_report(request):
+    # Sessions belong to the account, even before a school profile is assigned.
+    student = request.user.student_profiles.select_related("field__grade__school__province").first()
+    return _study_report(request, student or Student(user=request.user), personal=True)
+
+
+def _study_report(request, student, personal=False):
     period = request.GET.get("period", DEFAULT_PERIOD)
     if period not in PERIODS:
         period = DEFAULT_PERIOD
@@ -67,7 +79,7 @@ def report_detail(request, student_id):
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         filename_period = selected_date.isoformat() if selected_date else period
-        response["Content-Disposition"] = f'attachment; filename="study-{student.pk}-{filename_period}.xlsx"'
+        response["Content-Disposition"] = f'attachment; filename="study-{student.pk or student.user_id}-{filename_period}.xlsx"'
         return response
     history = Paginator(sessions, 25).get_page(request.GET.get("page"))
     for session in history:
@@ -82,6 +94,7 @@ def report_detail(request, student_id):
         day["count_label"] = persian_number(day["session_count"])
     return render(request, "study_module/report_detail.html", {
         "student": student,
+        "personal": personal,
         "history": history,
         "study_summary": study_summary(student.user, period, selected_date=selected_date),
         "period": period,

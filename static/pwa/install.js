@@ -4,10 +4,10 @@
     const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const secure = window.isSecureContext && "serviceWorker" in navigator;
-    const registration = secure
-        ? navigator.serviceWorker.register("/sw.js", {scope: "/"}).then(() => navigator.serviceWorker.ready)
-        : Promise.reject(new Error("HTTPS required"));
-    registration.catch(() => {});
+    const register = () => navigator.serviceWorker.register("/sw.js", {scope: "/"})
+        .then(() => navigator.serviceWorker.ready);
+    let registration = secure ? register() : null;
+    registration?.catch(() => { registration = null; });
     const csrf = () => decodeURIComponent((document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/) || [])[1] || "");
     const pushSupported = secure && (!ios || standalone()) && "Notification" in window;
     const invite = document.querySelector("[data-pwa-invite]");
@@ -39,7 +39,7 @@
     const save = async (payload) => {
         const response = await fetch("/push/subscription/", {
             method: "POST", credentials: "same-origin",
-            headers: {"Content-Type": "application/json", "X-CSRFToken": csrf()},
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrf() || document.getElementById("notification-toggle")?.dataset.csrf || ""},
             body: JSON.stringify(payload)
         });
         if (!response.ok || response.redirected || !(await response.json()).ok) throw new Error("Subscription rejected");
@@ -82,7 +82,13 @@
             if (invite) invite.hidden = true;
         };
         const sync = async () => {
-            await save(subscription.toJSON());
+            const payload = subscription.toJSON?.() || {};
+            const encode = name => btoa(String.fromCharCode(...new Uint8Array(subscription.getKey(name))))
+                .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+            await save({
+                endpoint: subscription.endpoint,
+                keys: {p256dh: payload.keys?.p256dh || encode("p256dh"), auth: payload.keys?.auth || encode("auth")}
+            });
             showState(true, "اعلان گوشی فعال است.");
             if (invite) invite.hidden = true;
         };
@@ -91,7 +97,7 @@
             status(element, "در حال بررسی اعلان گوشی…");
             try {
                 if (Notification.permission === "denied") return blocked();
-                const worker = await registration;
+                const worker = await (registration || register());
                 manager = worker.pushManager;
                 if (!manager) {
                     showState(false, "این مرورگر از اعلان گوشی پشتیبانی نمی‌کند.");
@@ -118,7 +124,7 @@
             } catch {
                 showState(false, "بررسی اعلان کامل نشد؛ اتصال را بررسی کن و صفحه را دوباره باز کن.");
             } finally {
-                busy(!manager || Notification.permission === "denied");
+                busy(manager === null || Notification.permission === "denied");
             }
         };
         const enableNotifications = async () => {
@@ -127,7 +133,12 @@
             busy(true);
             status(element, "در حال فعال‌سازی اعلان…");
             try {
-                if (!subscription || Notification.permission !== "granted") {
+                if (Notification.permission === "default" && Notification.requestPermission) {
+                    const permission = await Notification.requestPermission();
+                    if (permission === "denied") return blocked();
+                    if (permission === "default") return showState(false, "درخواست بسته شد؛ برای دریافت اعلان، اجازه نمایش را تأیید کن.");
+                }
+                if (!subscription) {
                     subscription = await manager.subscribe({userVisibleOnly: true, applicationServerKey});
                 }
                 await sync();

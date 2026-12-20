@@ -130,6 +130,22 @@ class StudySessionTests(TestCase):
         self.assertEqual(self.client.get(self.index_url).status_code, 403)
         self.assertEqual(self.client.post(self.index_url, self.payload()).status_code, 403)
 
+    def test_personal_report_and_export_are_bound_to_login(self):
+        self.save_session("ریاضی", 20)
+        self.save_session("درس محرمانه", 45, student=self.other)
+        url = reverse("study_module:my_report")
+        params = {"date": self.payload()["studied_on"], "student_id": self.other.pk}
+        response = self.client.get(url, params)
+        self.assertEqual(response.context["history"].paginator.count, 1)
+        self.assertContains(response, "ریاضی")
+        self.assertNotContains(response, "درس محرمانه")
+        export = self.client.get(url, {**params, "export": "xlsx"})
+        with ZipFile(BytesIO(export.content)) as book:
+            sheet = book.read("xl/worksheets/sheet1.xml").decode()
+        self.assertIn("ریاضی", sheet)
+        self.assertNotIn("درس محرمانه", sheet)
+        self.assertEqual(self.client.get(reverse("study_module:reports")).status_code, 403)
+
     def test_staff_daily_report_filters_summary_history_and_export(self):
         admin = get_user_model().objects.create_user(username="study-admin", role=UserRole.ADMIN)
         province = Province.objects.create(name="hormozgan")
