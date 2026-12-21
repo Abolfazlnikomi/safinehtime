@@ -3,7 +3,7 @@
 {% block title %}برنامه شخصی | فانوس{% endblock %}
 {% block page_title %}{% if is_student_view %}برنامه شخصی من{% else %}مدیریت برنامه‌ها{% endif %}{% endblock %}
 {% block breadcrumb %}برنامه هفتگی{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week8">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week9">{% endblock %}
 
 {% block content %}
 <div class="plans-shell space-y-6">
@@ -182,17 +182,18 @@
             </div>
             <section class="schedule-panel" aria-labelledby="schedule-heading">
                 <div class="schedule-head">
-                    <h3 id="schedule-heading">روزها و ساعت‌های بیشتر <span data-schedule-count aria-live="polite">۰</span></h3>
+                    <h3 id="schedule-heading">روزها و ساعت‌های بیشتر <span data-plan-time-count aria-live="polite">۰</span></h3>
                     <button type="button" data-add-schedule><i class="fa-solid fa-plus" aria-hidden="true"></i> افزودن زمان</button>
                 </div>
-                <p>برای تکرار این برنامه، تاریخ یا ساعت هر ردیف را تغییر بده.</p>
-                <div data-schedule-list></div>
+                <p>تاریخ و ساعت هر ردیف را با تیک تأیید کن. برای ذخیرهٔ همهٔ زمان‌ها «ثبت در برنامه» را بزن.</p>
+                <div data-plan-times></div>
                 <template id="schedule-template">
                     <div data-schedule-row>
                         <span class="schedule-index"></span>
                         <label>تاریخ شمسی<input data-row-date data-jdp required dir="ltr" autocomplete="off" placeholder="۱۴۰۵/۰۷/۰۱"></label>
                         <label>از ساعت<input data-row-start required dir="ltr" placeholder="08:30"></label>
                         <label>تا ساعت<input data-row-end required dir="ltr" placeholder="10:15"></label>
+                        <button type="button" data-confirm-time aria-pressed="false" title="تأیید زمان"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
                         <button type="button" data-remove-schedule aria-label="حذف این زمان"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
                     </div>
                 </template>
@@ -202,4 +203,4 @@
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week8"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week9"></script>{% endblock %}

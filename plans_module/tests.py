@@ -232,6 +232,11 @@ class PlansModuleTests(TestCase):
         self.assertEqual(session.duration_minutes, 60)
         self.assertEqual(session.studied_on, entry.scheduled_date)
         self.assertTrue(session.description)
+        self.assertNotIn(session.subject, session.description)
+        session.description = session.subject
+        self.assertEqual(session.display_description, "")
+        session.description = f"انجام برنامهٔ {session.subject} از 08:00 تا 09:00"
+        self.assertEqual(session.display_description, "از 08:00 تا 09:00")
         self.assertEqual(session.completion.entry, entry)
         self.assertTrue(
             PlanCompletion.objects.filter(entry=entry, week_start=current_week_start()).exists()

@@ -3,7 +3,7 @@
 {% block title %}مطالعه من | فانوس{% endblock %}
 {% block page_title %}مطالعه من{% endblock %}
 {% block breadcrumb %}ثبت و گزارش مطالعه{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'study_module/study.css' %}?v=4">{% endblock %}
 
 {% block content %}
 <div class="study-ui study-page">
@@ -56,7 +56,7 @@
           <li>
             <div class="study-session-title">
               <span class="study-dot" style="--subject-color:{{ session.color }}" aria-hidden="true"></span>
-              <div><strong>{{ session.subject }}</strong>{% if session.description %}<span class="study-description">{{ session.description }}</span>{% endif %}<time datetime="{{ session.studied_on|date:'Y-m-d' }}">{{ session.studied_on|shamsi:"%Y/%m/%d" }}</time></div>
+              <div><strong>{{ session.subject }}</strong>{% if session.display_description %}<span class="study-description">{{ session.display_description }}</span>{% endif %}<time datetime="{{ session.studied_on|date:'Y-m-d' }}">{{ session.studied_on|shamsi:"%Y/%m/%d" }}</time></div>
             </div>
             <span class="study-duration">{{ session.duration_label }}</span>
             <div class="study-session-actions">

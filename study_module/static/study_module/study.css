@@ -78,7 +78,14 @@
 .study-form { display: grid; gap: 15px; margin-top: 17px; }
 .study-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .study-field-wide { grid-column: 1 / -1; }
-.study-field textarea { display:block; width:100%; padding:12px; resize:vertical; border:1px solid #cbd5e1; border-radius:12px; background:white; font:inherit; }
+.study-field textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 112px; padding: 10px 13px;
+  resize: vertical; border: 1px solid #c9bce4; border-radius: 12px; background: #fcfaff;
+  color: var(--study-ink); font: inherit; font-size: .9rem; line-height: 1.9; text-align: start;
+}
+.study-field textarea::placeholder { color: #766b89; }
+.study-field textarea:focus { outline: 3px solid #ede6ff; border-color: #8056cc; background: white; }
+.study-field textarea[aria-invalid="true"] { border-color: #b22753; }
 .study-description { display:block; white-space:pre-line; overflow-wrap:anywhere; color:#475569; font-size:.8rem; }
 .study-field label { display: block; margin-bottom: 5px; font-size: .8rem; font-weight: 800; }
 .study-field input { width: 100%; min-height: 42px; border: 1px solid #dcd3ee; border-radius: 10px; padding: 7px 10px; background: #fcfaff; color: var(--study-ink); font: inherit; font-size: .86rem; }

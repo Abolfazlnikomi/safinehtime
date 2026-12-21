@@ -386,10 +386,15 @@ def toggle_completion(request, pk):
         StudySession.objects.filter(completion=completion, student=request.user).delete()
         completion.delete()
     elif entry.activity_type in (ActivityType.SUBJECT, ActivityType.LEARNING):
+        subject = entry.display_title.strip()
+        description = next(
+            (value for value in (entry.notes.strip(), entry.title.strip()) if value and value != subject),
+            f"از {entry.start_label} تا {entry.end_label}",
+        )
         StudySession.objects.create(
-            student=request.user, completion=completion, subject=entry.display_title[:80],
+            student=request.user, completion=completion, subject=subject[:80],
             duration_minutes=entry.duration_minutes, studied_on=min(entry.scheduled_date or today, today),
-            description=entry.notes.strip() or entry.title.strip() or f"انجام برنامهٔ {entry.display_title} از {entry.start_label} تا {entry.end_label}",
+            description=description,
         )
     completed = created
     if request.headers.get("x-requested-with") == "XMLHttpRequest":

@@ -83,7 +83,7 @@
     <ul class="study-session-list">
       {% for session in history %}
       <li><div class="study-session-title"><span class="study-icon"><i class="fa-solid fa-book" aria-hidden="true"></i></span><div><strong>{{ session.subject }}</strong>
-        {% if session.description %}<span class="study-description">{{ session.description }}</span>{% endif %}
+        {% if session.display_description %}<span class="study-description">{{ session.display_description }}</span>{% endif %}
         <time datetime="{{ session.studied_on|date:'Y-m-d' }}">{{ session.studied_on|shamsi:"%Y/%m/%d" }}</time></div></div><span class="study-duration"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ session.duration_label }}</span></li>
       {% endfor %}
     </ul>

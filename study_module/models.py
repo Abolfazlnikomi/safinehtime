@@ -19,6 +19,18 @@ class StudySession(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(1440)]
     )
 
+    @property
+    def display_description(self):
+        text = self.description.strip()
+        if self.completion_id:
+            if text == self.subject.strip():
+                return ""
+            # Older plan completions included the subject in the generated time label.
+            prefix = f"انجام برنامهٔ {self.subject} از "
+            if text.startswith(prefix):
+                return "از " + text[len(prefix):]
+        return text
+
     class Meta:
         ordering = ["-studied_on", "-pk"]
         indexes = [models.Index(fields=["student", "-studied_on", "-id"], name="study_student_date_idx")]

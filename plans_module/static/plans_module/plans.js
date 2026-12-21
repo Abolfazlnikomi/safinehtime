@@ -130,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
         button.addEventListener('click', syncFromMainStudents);
     });
     document.getElementById('plan-entry-form')?.addEventListener('submit', syncFromModalStudents);
-    const scheduleList = document.querySelector('[data-schedule-list]');
+    const scheduleList = document.querySelector('[data-plan-times]');
     const scheduleData = document.querySelector('[name="schedule_rows"]');
     const mainDate = document.querySelector('[name="scheduled_date"]');
     const mainStart = document.querySelector('[name="start_minute"]');
@@ -138,12 +138,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (scheduleList && scheduleData) {
         const form = scheduleData.form;
         const template = document.getElementById('schedule-template');
-        const count = form.querySelector('[data-schedule-count]');
+        const count = form.querySelector('[data-plan-time-count]');
         function syncSchedules() {
             const rows = Array.from(scheduleList.children, row => ({
                 date: row.querySelector('[data-row-date]').value,
                 start: row.querySelector('[data-row-start]').value,
-                end: row.querySelector('[data-row-end]').value
+                end: row.querySelector('[data-row-end]').value,
+                confirmed: row.querySelector('[data-confirm-time]').ariaPressed === 'true'
             }));
             scheduleData.value = JSON.stringify(rows);
             queueDraft();
@@ -153,7 +154,8 @@ document.addEventListener('DOMContentLoaded', function () {
             Array.from(scheduleList.children).forEach((row, index) => {
                 const number = toPersianDigits(String(index + 1));
                 row.querySelector('.schedule-index').textContent = number;
-                row.querySelector('button').setAttribute('aria-label', 'حذف زمان ' + number);
+                row.querySelector('[data-remove-schedule]').setAttribute('aria-label', 'حذف زمان ' + number);
+                row.querySelector('[data-confirm-time]').setAttribute('aria-label', 'تأیید زمان ' + number);
             });
             syncSchedules();
         }
@@ -161,13 +163,43 @@ document.addEventListener('DOMContentLoaded', function () {
             const row = template.content.firstElementChild.cloneNode(true);
             const date = row.querySelector('[data-row-date]');
             date.value = values.date;
-            row.querySelector('[data-row-start]').value = values.start;
-            row.querySelector('[data-row-end]').value = values.end;
+            const start = row.querySelector('[data-row-start]');
+            const end = row.querySelector('[data-row-end]');
+            const check = row.querySelector('[data-confirm-time]');
+            start.value = values.start;
+            end.value = values.end;
+            function mark(confirmed) {
+                check.ariaPressed = String(confirmed);
+                check.title = confirmed ? 'تأیید شد؛ برای تغییر، زمان را ویرایش کن' : 'تأیید زمان';
+            }
+            mark(values.confirmed === true);
+            function edited() {
+                mark(false);
+                for (const field of [date, start, end]) field.setCustomValidity('');
+                syncSchedules();
+            }
+            row.addEventListener('input', edited);
+            row.addEventListener('change', edited);
             date.addEventListener('jdp:change', () => {
                 date.value = toPersianDigits(date.value);
-                syncSchedules();
+                edited();
             });
-            row.querySelector('button').addEventListener('click', () => {
+            check.addEventListener('click', () => {
+                const normalize = field => toEnglishDigits(field.value.trim()).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+                const clock = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
+                const from = normalize(start), to = normalize(end);
+                date.setCustomValidity(/^\d{4}\/(?:0?[1-9]|1[0-2])\/(?:0?[1-9]|[12]\d|3[01])$/.test(normalize(date)) ? '' : 'تاریخ شمسی را انتخاب کن.');
+                start.setCustomValidity(clock.test(from) ? '' : 'ساعت را مانند ۰۸:۳۰ وارد کن.');
+                end.setCustomValidity(clock.test(to) || to === '24:00' ? '' : 'ساعت را مانند ۱۰:۱۵ وارد کن.');
+                if (start.validity.valid && end.validity.valid && from.padStart(5, '0') >= to.padStart(5, '0')) {
+                    end.setCustomValidity('ساعت پایان باید بعد از شروع باشد.');
+                }
+                if (![date, start, end].every(field => field.reportValidity())) return;
+                mark(true);
+                syncSchedules();
+                saveDraft();
+            });
+            row.querySelector('[data-remove-schedule]').addEventListener('click', () => {
                 row.remove();
                 numberRows();
             });
@@ -180,9 +212,16 @@ document.addEventListener('DOMContentLoaded', function () {
             // Keep the add button under the pointer, even during repeated taps.
             scheduleList.scrollTop = scheduleList.scrollHeight;
         });
-        scheduleList.addEventListener('input', syncSchedules);
-        scheduleList.addEventListener('change', syncSchedules);
-        form.addEventListener('submit', syncSchedules);
+        form.addEventListener('submit', event => {
+            syncSchedules();
+            const pending = scheduleList.querySelector('[data-confirm-time][aria-pressed="false"]');
+            if (pending) {
+                event.preventDefault();
+                pending.focus();
+                pending.closest('[data-schedule-row]').scrollIntoView({block:'center'});
+                alert('برای ثبت برنامه، تیک تأیید هر زمان را بزن.');
+            }
+        });
         form.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.isComposing && event.target.matches('input[type=text], [data-schedule-row] input')) {
                 event.preventDefault();
