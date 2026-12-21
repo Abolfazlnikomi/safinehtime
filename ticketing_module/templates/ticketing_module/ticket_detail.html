@@ -43,7 +43,7 @@
 
                     <div class="flex items-center gap-2 text-xs text-slate-400 font-medium">
                         <i class="fa-regular fa-user"></i>
-                        <span>ثبت توسط: <strong class="text-slate-700 font-bold">{{ ticket.student.user.get_full_name|default:ticket.student.user.username }}</strong></span>
+                        <span>{% if ticket.study_date %}دانش‌آموز:{% else %}ثبت توسط:{% endif %} <strong class="text-slate-700 font-bold">{{ ticket.student.user.get_full_name|default:ticket.student.user.username }}</strong></span>
                         <span>•</span>
                         <span>{{ ticket.created_at|shamsi:"%Y/%m/%d ساعت %H:%M" }}</span>
                     </div>
@@ -130,6 +130,17 @@
                     <div class="mt-4 text-xs font-normal leading-7 text-slate-700 md:text-sm md:leading-8 whitespace-pre-line">
                         {{ item.content }}
                     </div>
+                    {% if item.edited_at %}<small class="text-slate-500">ویرایش شده · {{ item.edited_at|shamsi:"%Y/%m/%d - %H:%M" }}</small>{% endif %}
+                    {% if can_edit_messages and item.sender_id == user.pk and item.moderation_status != "REJECTED" %}
+                    <details class="mt-3 text-sm text-indigo-700">
+                        <summary class="cursor-pointer">ویرایش متن پیام</summary>
+                        <form method="post" action="{% url 'ticketing:edit_message' item.pk %}">
+                            {% csrf_token %}
+                            <textarea name="content" aria-label="متن پیام" required rows="4" class="my-2 w-full rounded-xl border p-3 text-slate-800">{{ item.content }}</textarea>
+                            <button class="rounded-xl bg-indigo-600 px-4 py-2 text-white" type="submit">ذخیره تغییرات</button>
+                        </form>
+                    </details>
+                    {% endif %}
 
                     <!-- پیوست فایل بازطراحی‌شده و شکیل -->
                     {% if item.attachment %}

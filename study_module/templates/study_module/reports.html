@@ -15,14 +15,25 @@
     <header class="study-report-header"><div><h2 id="study-directory-title">فهرست دانش‌آموزان</h2><p>برای بررسی جزئیات، دانش‌آموز موردنظر را انتخاب کنید.</p></div><span class="study-directory-count">{{ students.paginator.count }} دانش‌آموز{% if query %} در نتایج جست‌وجو{% endif %}</span></header>
     <form method="get" class="study-search" role="search">
       <label class="study-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" aria-label="جست‌وجوی دانش‌آموز" placeholder="جست‌وجوی نام، پایه یا رشته"></label>
-      {% if query %}<a class="study-clear" href="{% url 'study_module:reports' %}" aria-label="پاک کردن جست‌وجو"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>{% endif %}
-      <button class="study-button study-neon-button" type="submit">جست‌وجو</button>
+      {% for key,label,selected,choices in filters %}
+      <select name="{{ key }}" aria-label="{{ label }}">
+        <option value="">همهٔ {{ label }}‌ها</option>
+        {% for value,name in choices %}<option value="{{ value }}" {% if selected == value %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      {% endfor %}
+      <select name="period" aria-label="بازهٔ مطالعه">
+        {% for key,label in periods.items %}<option value="{{ key }}" {% if period == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="study-button study-neon-button" type="submit">اعمال فیلتر</button>
+      <a class="study-clear" href="{% url 'study_module:reports' %}" aria-label="پاک کردن فیلترها"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
     </form>
+    <p class="study-range">از بیشترین به کمترین · بیشترین: {{ maximum }} · کمترین: {{ minimum }}</p>
     <div class="study-student-grid">
       {% for student in students %}
-      <a class="study-student-card" href="{% url 'study_module:report_detail' student.pk %}">
+      <a class="study-student-card" href="{% url 'study_module:report_detail' student.pk %}{% if request.GET.period %}?period={{ period }}{% endif %}">
+        <strong class="study-rank study-rank-{{ student.level }}">{{ student.duration }} · {{ student.level_title }}</strong>
         <div class="study-student-top"><span class="study-glass-symbol"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><div class="study-student-name"><small>دانش‌آموز</small><h3>{{ student.user.get_full_name|default:student.user.username }}</h3></div></div>
-        <div class="study-student-meta"><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ student.province }}</span><span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> {{ student.field.grade.title }} · {{ student.field.title }}</span></div>
+        <div class="study-student-meta"><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ student.province }} · {{ student.field.grade.school.name }}</span><span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> {{ student.field.grade.title }} · {{ student.field.title }}</span></div>
         <div class="study-student-footer"><span><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> مشاهده گزارش</span><span class="study-arrow"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></span></div>
       </a>
       {% empty %}
@@ -31,9 +42,9 @@
     </div>
     {% if students.has_other_pages %}
     <nav class="study-pagination" aria-label="صفحه‌های دانش‌آموزان">
-      {% if students.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ students.previous_page_number }}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> قبلی</a>{% endif %}
+      {% if students.has_previous %}<a href="{% querystring page=students.previous_page_number %}">قبلی</a>{% endif %}
       <span>صفحه {{ students.number }} از {{ students.paginator.num_pages }}</span>
-      {% if students.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ students.next_page_number }}">بعدی <i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>{% endif %}
+      {% if students.has_next %}<a href="{% querystring page=students.next_page_number %}">بعدی</a>{% endif %}
     </nav>
     {% endif %}
   </section>

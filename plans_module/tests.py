@@ -174,6 +174,22 @@ class PlansModuleTests(TestCase):
         self.assertEqual(len(set(entries.values_list("batch_id", flat=True))), 1)
         self.assertTrue(all(entry.source == PlanSource.CONSULTANT for entry in entries))
 
+    def test_multiple_times_survive_invalid_row_and_save_together(self):
+        self.client.force_login(self.consultant_user)
+        url = reverse("plans_module:board")
+        payload = self.plan_payload(target_students=[self.student.pk, self.second_student.pk])
+        rows = [{"date": payload["scheduled_date"], "start": f"{hour}:00", "end": f"{hour}:30"}
+                for hour in range(10, 18)]
+        rows[4]["end"] = "14:00"
+        response = self.client.post(url, {**payload, "schedule_rows": json.dumps(rows)})
+        self.assertEqual(json.loads(response.context["form"]["schedule_rows"].value()), rows)
+        self.assertFalse(PlanEntry.objects.exists())
+        rows[4]["end"] = "14:30"
+        response = self.client.post(url, {**payload, "schedule_rows": json.dumps(rows)})
+        self.assertEqual(response.status_code, 302)
+        for student in (self.student, self.second_student):
+            self.assertEqual(PlanEntry.objects.filter(student=student).count(), 9)
+
     def test_selection_snapshot_keeps_selected_student_when_checkbox_post_is_missing(self):
         self.client.force_login(self.consultant_user)
         payload = self.plan_payload(selection_snapshot=str(self.second_student.pk))
@@ -212,11 +228,17 @@ class PlansModuleTests(TestCase):
         self.client.force_login(self.student_user)
         url = reverse("plans_module:toggle_completion", args=[entry.pk])
         self.client.post(url)
+        session = self.student_user.study_sessions.get()
+        self.assertEqual(session.duration_minutes, 60)
+        self.assertEqual(session.studied_on, entry.scheduled_date)
+        self.assertTrue(session.description)
+        self.assertEqual(session.completion.entry, entry)
         self.assertTrue(
             PlanCompletion.objects.filter(entry=entry, week_start=current_week_start()).exists()
         )
         self.client.post(url)
         self.assertFalse(PlanCompletion.objects.filter(entry=entry).exists())
+        self.assertFalse(self.student_user.study_sessions.exists())
 
     def test_student_cannot_edit_consultant_entry(self):
         entry = PlanEntry.objects.create(

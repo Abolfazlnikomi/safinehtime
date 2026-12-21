@@ -371,18 +371,26 @@ def plan_delete(request, pk):
 
 
 @role_required(UserRole.STUDENT)
+@transaction.atomic
 def toggle_completion(request, pk):
     if request.method != "POST":
         raise PermissionDenied
-    entry = get_object_or_404(PlanEntry, pk=pk, student__user=request.user, is_active=True)
-    try:
-        requested_week = date.fromisoformat(request.POST.get("week_start", ""))
-    except ValueError:
-        requested_week = timezone.localdate()
-    week_start = current_week_start(requested_week)
+    from study_module.models import StudySession
+
+    entry = get_object_or_404(PlanEntry.objects.select_for_update(of=("self",)), pk=pk,
+                              student__user=request.user, is_active=True)
+    today = timezone.localdate()
+    week_start = current_week_start(entry.scheduled_date or today)
     completion, created = PlanCompletion.objects.get_or_create(entry=entry, week_start=week_start)
     if not created:
+        StudySession.objects.filter(completion=completion, student=request.user).delete()
         completion.delete()
+    elif entry.activity_type in (ActivityType.SUBJECT, ActivityType.LEARNING):
+        StudySession.objects.create(
+            student=request.user, completion=completion, subject=entry.display_title[:80],
+            duration_minutes=entry.duration_minutes, studied_on=min(entry.scheduled_date or today, today),
+            description=entry.notes.strip() or entry.title.strip() or f"انجام برنامهٔ {entry.display_title} از {entry.start_label} تا {entry.end_label}",
+        )
     completed = created
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"completed": completed, "entry_id": entry.pk})

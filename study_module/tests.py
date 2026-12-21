@@ -31,6 +31,7 @@ class StudySessionTests(TestCase):
     def payload(self, **extra):
         return {
             "subject": "ریاضی",
+            "description": "حل تمرین فصل اول",
             "studied_on": jdatetime.date.fromgregorian(date=self.today).strftime("%Y/%m/%d"),
             "hours": "۱",
             "minutes": "۲۵",
@@ -44,6 +45,46 @@ class StudySessionTests(TestCase):
             duration_minutes=minutes,
             studied_on=fields.pop("studied_on", self.today),
         )
+
+    def test_description_is_required(self):
+        response = self.client.post(self.index_url, self.payload(description="  "))
+        self.assertIn("description", response.context["form"].errors)
+        self.assertFalse(StudySession.objects.exists())
+
+    def test_filtered_ranking_and_day_ticket(self):
+        from counseling_module.models import StudentConsultantAssignment
+        from ticketing_module.models import Ticket
+        users = get_user_model().objects
+        admin = users.create_user(username="report-admin", role=UserRole.ADMIN)
+        school = School.objects.create(name="الف", province=Province.objects.create(name="kerman"))
+        grade = Grade.objects.create(title="دهم", school=school)
+        field = FieldOfStudy.objects.create(title="ریاضی", grade=grade)
+        profile = Student.objects.create(user=self.student, field=field)
+        Student.objects.create(user=self.other, field=field)
+        Student.objects.create(user=users.create_user(username="zero", role=UserRole.STUDENT), field=field)
+        self.save_session("ریاضی", 120)
+        self.save_session("علوم", 60, student=self.other)
+        self.client.force_login(admin)
+        url = reverse("study_module:reports")
+        response = self.client.get(url, {"school": school.pk, "grade": grade.pk, "field": field.pk})
+        self.assertEqual([(s.total_minutes, s.level) for s in response.context["students"]],
+                         [(120, "high"), (60, "mid"), (0, "low")])
+        self.assertEqual(len(self.client.get(url, {"field": "invalid"}).context["students"]), 0)
+        self.client.force_login(self.consultant)
+        post_url = reverse("study_module:day_ticket", args=[profile.pk])
+        data = {"date": self.payload()["studied_on"], "content": "تمرین بیشتر"}
+        self.assertEqual(self.client.post(post_url, data).status_code, 404)
+        StudentConsultantAssignment.objects.create(student=profile, consultant=self.consultant)
+        response = self.client.post(post_url, data)
+        ticket = Ticket.objects.get()
+        self.assertRedirects(response, reverse("ticketing:detail", args=[ticket.pk]))
+        self.assertEqual(ticket.study_date, self.today)
+        edit = reverse("ticketing:edit_message", args=[ticket.messages.get().pk])
+        self.assertEqual(self.client.post(edit, {"content": "تمرین دوم"}).status_code, 302)
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get(reverse("ticketing:list")), ticket.title)
+        self.assertEqual(self.client.post(edit, data).status_code, 403)
+        self.assertEqual(ticket.messages.get().content, "تمرین دوم")
 
     def test_create_session_and_display_both_charts(self):
         self.assertRedirects(
@@ -165,7 +206,7 @@ class StudySessionTests(TestCase):
         self.assertEqual([day["studied_on"] for day in recent_days], [self.today])
         all_days = self.client.get(url, {"period": "all"})
         self.assertContains(all_days, "روزهای ثبت‌شده")
-        self.assertNotContains(all_days, 'name="date"')
+        self.assertContains(all_days, 'type="hidden" name="date"', count=2)
         self.assertNotContains(all_days, "jalalidatepicker")
         days = all_days.context["registered_days"]
         self.assertEqual([day["studied_on"] for day in days], [self.today, selected_date])

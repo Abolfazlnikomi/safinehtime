@@ -238,7 +238,8 @@ jdp-container .jdp-btn-close,jdp-container .jdp-btn-empty,jdp-container .jdp-btn
 [data-schedule-count], .schedule-index { display:inline-grid; place-items:center; min-width:25px; height:25px; border-radius:9px; color:#4338ca; background:#e0e7ff; font-size:12px; }
 .schedule-panel p { margin-top:6px; color:#475569; font-size:12px; }
 .schedule-panel button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; border-radius:12px; font-size:13px; font-weight:750; }
-[data-add-schedule] { padding:0 14px; color:white; background:linear-gradient(135deg,#4338ca,#4f46e5); box-shadow:0 5px 12px #4338ca25; }
+[data-add-schedule] { touch-action:manipulation; padding:0 14px; color:white; background:linear-gradient(135deg,#4338ca,#4f46e5); box-shadow:0 5px 12px #4338ca25; }
+[data-schedule-list] { max-height:45dvh; overflow-y:auto; overflow-anchor:none; }
 [data-add-schedule]:hover { background:#3730a3; }
 [data-schedule-row] { display:grid; grid-template-columns:auto minmax(0,1.5fr) repeat(2,minmax(0,1fr)) auto; align-items:end; gap:10px; margin-top:12px; padding:12px; border-radius:16px; background:white; box-shadow:0 3px 12px #3341550d; }
 .schedule-index { margin-bottom:8px; font-weight:800; }

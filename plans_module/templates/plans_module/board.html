@@ -3,7 +3,7 @@
 {% block title %}برنامه شخصی | فانوس{% endblock %}
 {% block page_title %}{% if is_student_view %}برنامه شخصی من{% else %}مدیریت برنامه‌ها{% endif %}{% endblock %}
 {% block breadcrumb %}برنامه هفتگی{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'jalalidatepicker/jalalidatepicker.css' %}"><link rel="stylesheet" href="{% static 'plans_module/plans.css' %}?v=week8">{% endblock %}
 
 {% block content %}
 <div class="plans-shell space-y-6">
@@ -154,7 +154,7 @@
 </div>
 
 <div class="plan-modal {% if form.errors or quick_add_day %}is-open{% endif %}" id="plan-modal" aria-hidden="{% if form.errors or quick_add_day %}false{% else %}true{% endif %}" data-has-form-errors="{% if form.errors %}true{% else %}false{% endif %}"{% if quick_add_day %} data-plan-return="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}#weekly-plan-title"{% endif %}>
-    <div class="plan-modal-backdrop" data-close-plan-modal></div>
+    <div class="plan-modal-backdrop" aria-hidden="true"></div>
     <div class="plan-modal-card" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
         {% if quick_add_day %}<a class="modal-close" href="?week={{ week_start|date:'Y-m-d' }}{{ week_filters }}#weekly-plan-title" aria-label="بستن"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>{% else %}<button class="modal-close" type="button" data-close-plan-modal aria-label="بستن"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>{% endif %}
         <div class="modal-title"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span><div><h2 id="plan-modal-title" tabindex="-1">{% if quick_add_day %}افزودن برنامه {{ quick_add_day }}{% elif is_student_view %}آیتم جدید برنامه من{% else %}تخصیص برنامه به دانش‌آموزان{% endif %}</h2><p>{% if quick_add_day and not is_student_view %}دانش‌آموز انتخاب‌شده: {{ selected_student.user.get_full_name|default:selected_student.user.username }}{% else %}درس و بازهٔ زمانی را مشخص کن.{% endif %}</p></div></div>
@@ -202,4 +202,4 @@
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week7"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'plans_module/plans.js' %}?v=week8"></script>{% endblock %}

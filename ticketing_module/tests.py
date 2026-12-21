@@ -1,4 +1,5 @@
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from auth_module.models import Consultant, ProvinceTrustee, Student, User, UserRole
@@ -60,6 +61,10 @@ class TicketCreateFormTests(TestCase):
         self.assertContains(response, 'ticket-create.css')
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
 class TicketingFlowTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -147,7 +152,22 @@ class TicketingFlowTests(TestCase):
         self.client.post(reverse("notifications_read"))
         self.assertFalse(self.client.get(reverse("notifications_feed")).json()["notifications"])
 
-    def test_student_creates_ticket_in_moderator_queue(self):
+    def test_lesson_routes_to_private_consultant_without_subject_scope(self):
+        from counseling_module.models import StudentConsultantAssignment
+        StudentConsultantAssignment.objects.create(student=self.student, consultant=self.psychologist_user)
+        self.client.force_login(self.student_user)
+        self.client.post(reverse("ticketing:create"), {
+            "title": "سؤال اختصاصی", "ticket_type": TicketType.LESSON,
+            "subject": self.subject.pk, "content": "تمرین دوم",
+        })
+        ticket = Ticket.objects.get()
+        self.assertEqual(ticket.current_assignee_user, self.psychologist_user)
+        self.client.force_login(self.psychologist_user)
+        self.assertContains(self.client.get(reverse("ticketing:list")), ticket.title)
+        self.client.force_login(self.consultant_user)
+        self.assertEqual(self.client.get(reverse("ticketing:detail", args=[ticket.pk])).status_code, 403)
+
+    def test_student_creates_ticket_with_attachment_in_moderator_queue(self):
         self.client.force_login(self.student_user)
         response = self.client.post(
             reverse("ticketing:create"),
@@ -156,6 +176,7 @@ class TicketingFlowTests(TestCase):
                 "ticket_type": TicketType.LESSON,
                 "subject": self.subject.pk,
                 "content": "چطور این مسئله را حل کنم؟",
+                "attachment": SimpleUploadedFile("question.txt", b"question"),
             },
         )
         ticket = Ticket.objects.get(title="سؤال حسابان")
@@ -219,7 +240,8 @@ class TicketingFlowTests(TestCase):
 
         self.client.force_login(self.consultant_user)
         self.client.post(
-            reverse("ticketing:add_message", args=[ticket.pk]), {"content": "پاسخ مشاور"}
+            reverse("ticketing:add_message", args=[ticket.pk]),
+            {"content": "پاسخ مشاور", "attachment": SimpleUploadedFile("answer.txt", b"answer")}
         )
         answer = ticket.messages.get(sender=self.consultant_user)
         self.assertEqual(answer.moderation_status, ModerationStatus.PENDING)

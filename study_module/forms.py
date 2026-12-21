@@ -32,6 +32,11 @@ class StudySessionForm(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "مثلاً ریاضی"}),
         error_messages={"required": "نام درس را وارد کن.", "max_length": "نام درس حداکثر ۸۰ حرف است."},
     )
+    description = forms.CharField(
+        label="توضیحات (الزامی)", max_length=1000,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "چه مبحثی را خواندی و چه تمرینی انجام دادی؟"}),
+        error_messages={"required": "توضیحات مطالعه را وارد کن."},
+    )
     studied_on = ShamsiDateField(
         label="تاریخ (شمسی)", widget=forms.TextInput,
         error_messages={"required": "تاریخ مطالعه را وارد کن."},

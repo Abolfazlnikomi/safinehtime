@@ -68,19 +68,19 @@ def study_workbook(student, sessions, period, *, selected_date=None):
         sheet.page_setup.fitToHeight = 0
     for column, width in zip("ABCDE", (26, 17, 4, 26, 17)):
         summary.column_dimensions[column].width = width
-    for column, width in zip("ABC", (22, 48, 20)):
+    for column, width in zip("ABCD", (22, 48, 20, 55)):
         details.column_dimensions[column].width = width
     details.freeze_panes = "A2"
-    write_row(details, 1, ("تاریخ شمسی", "درس", "مدت (دقیقه)"), accent="4338CA")
+    write_row(details, 1, ("تاریخ شمسی", "درس", "مدت (دقیقه)", "توضیحات"), accent="4338CA")
     subjects, days = Counter(), Counter()
     count = 0
     for count, session in enumerate(sessions, 1):
         day = jdatetime.date.fromgregorian(date=session.studied_on).strftime("%Y/%m/%d")
         subjects[session.subject] += session.duration_minutes
         days[day] += session.duration_minutes
-        write_row(details, count + 1, (day, session.subject, session.duration_minutes))
+        write_row(details, count + 1, (day, session.subject, session.duration_minutes, session.description))
     total = sum(days.values())
-    details.auto_filter.ref = f"A1:C{count + 1}"
+    details.auto_filter.ref = f"A1:D{count + 1}"
     write_row(details, count + 2, ("جمع کل", "", total), accent="0F766E")
 
     name = student.user.get_full_name() or student.user.username

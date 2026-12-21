@@ -32,7 +32,7 @@
                 <div class="ticket-subject ticket-field" id="ticket-subject" {% if form.subject.field.disabled %}hidden{% endif %}>
                     <label for="{{ form.subject.id_for_label }}">درس مرتبط <span class="ticket-required">*</span></label>
                     {{ form.subject }}
-                    <p class="ticket-hint">پرسشت به مشاوران همین درس ارجاع داده می‌شود.</p>
+                    <p class="ticket-hint">اگر مشاور اختصاصی داری، پرسشت برای او ارسال می‌شود؛ در غیر این صورت مشاوران این درس پاسخ می‌دهند.</p>
                     {% for error in form.subject.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}
                 </div>
             </fieldset>

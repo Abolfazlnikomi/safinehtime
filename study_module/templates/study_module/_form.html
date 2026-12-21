@@ -3,7 +3,7 @@
   {{ form.non_field_errors }}
   <div class="study-form-fields">
     {% for field in form %}
-      <div class="study-field{% if forloop.counter <= 2 %} study-field-wide{% endif %}">
+      <div class="study-field{% if forloop.counter <= 3 %} study-field-wide{% endif %}">
         {{ field.label_tag }}
         {{ field }}
         {{ field.errors }}

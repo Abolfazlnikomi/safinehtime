@@ -9,6 +9,11 @@ class StudySession(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="study_sessions"
     )
     subject = models.CharField(max_length=80)
+    description = models.TextField(max_length=1000, default="")
+    completion = models.OneToOneField(
+        "plans_module.PlanCompletion", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="study_session",
+    )
     studied_on = models.DateField(default=timezone.localdate)
     duration_minutes = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(1440)]

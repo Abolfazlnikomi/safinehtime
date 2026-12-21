@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from auth_module.decorators import role_required
 from auth_module.models import UserRole
@@ -74,6 +75,30 @@ def _set_ticket_after_direct_text_message(ticket, sender):
         ticket.status = TicketStatus.OPEN
 
     ticket.save(update_fields=["status", "updated_at"])
+
+
+@role_required(UserRole.ADMIN, UserRole.CONSULTANT)
+@require_POST
+@transaction.atomic
+def edit_message(request, message_id):
+    message = get_object_or_404(TicketMessage.objects.select_for_update(), pk=message_id)
+    ticket = message.ticket
+    if (message.sender_id != request.user.pk or message.moderation_status == ModerationStatus.REJECTED
+            or not can_access_ticket(request.user, ticket)):
+        raise PermissionDenied
+    content = request.POST.get("content", "").strip()
+    if not content:
+        messages.error(request, "متن پیام نمی‌تواند خالی باشد.")
+    elif content != message.content:
+        message.content = content
+        message.edited_at = timezone.now()
+        message.save(update_fields=["content", "edited_at"])
+        ticket.save(update_fields=["updated_at"])
+        TicketAuditLog.objects.create(ticket=ticket, actor=request.user,
+                                      action=TicketAuditLog.Action.MESSAGE_EDITED,
+                                      metadata={"message_id": message.pk})
+        messages.success(request, "متن پیام ویرایش شد.")
+    return redirect("ticketing:detail", pk=ticket.pk)
 
 
 @role_required(*ALL_ROLES)
@@ -228,7 +253,7 @@ def ticket_detail(request, pk):
 
     if request.user.role in STAFF_ROLES or request.user.is_superuser:
         previous_tickets = (
-            Ticket.objects.filter(
+            visible_tickets_for(request.user).filter(
                 student=ticket.student,
                 subject=ticket.subject,
             )
@@ -276,6 +301,7 @@ def ticket_detail(request, pk):
         {
             "ticket": ticket,
             "ticket_messages": _visible_messages(ticket, request.user),
+            "can_edit_messages": request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONSULTANT),
             "message_form": TicketMessageForm(),
             "referral_form": ReferralForm(
                 actor=request.user,
@@ -518,7 +544,7 @@ def refer_ticket(request, pk):
 
     ticket = get_object_or_404(Ticket, pk=pk)
 
-    if not can_access_ticket(request.user, ticket):
+    if ticket.is_private_consultation or not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
     form = ReferralForm(
@@ -585,6 +611,8 @@ def edit_ticket(request, pk):
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
+    if ticket.is_private_consultation:
+        raise PermissionDenied
     old_type = ticket.ticket_type
     old_subject = ticket.subject
     old_status = ticket.status

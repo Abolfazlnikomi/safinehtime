@@ -7,6 +7,7 @@ from users_module.models import Subject
 
 
 class TicketType(models.TextChoices):
+    STUDY = "STUDY", "مطالعه"
     LESSON = "LESSON", "درسی"
     TECHNICAL = "TECHNICAL", "فنی"
     PSYCHOLOGY = "PSYCHOLOGY", "روانشناسی و مشاوره"
@@ -34,6 +35,7 @@ class ModerationStatus(models.TextChoices):
 
 
 class Ticket(models.Model):
+    study_date = models.DateField(null=True, blank=True)
     title = models.CharField(max_length=255)
     student = models.ForeignKey(
         Student, on_delete=models.CASCADE, related_name="tickets"
@@ -112,6 +114,7 @@ class Ticket(models.Model):
 
 
 class TicketMessage(models.Model):
+    edited_at = models.DateTimeField(null=True, blank=True)
     ticket = models.ForeignKey(
         Ticket, on_delete=models.CASCADE, related_name="messages"
     )
@@ -156,6 +159,7 @@ class TicketMessage(models.Model):
 
 class TicketAuditLog(models.Model):
     class Action(models.TextChoices):
+        MESSAGE_EDITED = "MESSAGE_EDITED", "ویرایش پیام"
         CREATED = "CREATED", "ایجاد تیکت"
         MESSAGE_SENT = "MESSAGE_SENT", "ارسال پیام"
         APPROVED = "APPROVED", "تأیید محتوا"

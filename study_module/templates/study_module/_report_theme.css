@@ -77,6 +77,15 @@
 .study-search-field { display: flex; flex: 1 1 160px; align-items: center; gap: 12px; min-width: 0; padding-inline: 12px; color: #8992a7; }
 .study-search-field input { min-width: 0; width: 100%; min-height: 44px; background: transparent; border: 0; color: var(--study-ink); font: inherit; font-size: .85rem; }
 .study-search-field input::placeholder { color: #7a8597; opacity: 1; }
+.study-search select { flex:1 1 145px; min-width:0; max-width:100%; border:1px solid #ddd6fe; border-radius:12px; padding:10px; background:#fff; color:#334155; font-size:13px; }
+.study-range { color:#475569; font-size:13px; margin:14px 0; }
+.study-rank { display:block; border-radius:12px; padding:8px 12px; font-size:14px; }
+.study-rank-high { color:#065f46; background:#d1fae5; }
+.study-rank-mid { color:#1e40af; background:#dbeafe; }
+.study-rank-low { color:#991b1b; background:#fee2e2; }
+.study-day-ticket { margin:6px 0 12px; font-size:13px; color:#4338ca; }
+.study-day-ticket summary { cursor:pointer; font-weight:700; padding:6px; }
+.study-day-ticket textarea { display:block; width:100%; padding:10px; margin-bottom:8px; border-radius:10px; border:1px solid #cbd5e1; color:#1e293b; }
 .study-staff-report .study-neon-button {
   background: linear-gradient(120deg, #7862d9, #6251c3); color: #fff;
   min-height: 44px; padding-inline: 23px; border-radius: 12px; border-color: #6b56ca;

@@ -72,7 +72,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     openButtons.forEach(button => button.addEventListener('click', openModal));
     closeButtons.forEach(button => button.addEventListener('click', closeModal));
-    document.addEventListener('keydown', event => event.key === 'Escape' && closeModal());
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !modal?.classList.contains('is-open')) return;
+        if (modal.querySelector('[data-schedule-row]') && !confirm('فرم برنامه با زمان‌های ثبت‌نشده بسته شود؟')) return;
+        closeModal();
+    });
     if (modal?.classList.contains('is-open')) openModal();
 
     const activitySelect = document.querySelector('[name="activity_type"]');
@@ -142,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 end: row.querySelector('[data-row-end]').value
             }));
             scheduleData.value = JSON.stringify(rows);
-            saveDraft();
+            queueDraft();
         }
         function numberRows() {
             count.textContent = toPersianDigits(String(scheduleList.childElementCount));
@@ -171,43 +175,65 @@ document.addEventListener('DOMContentLoaded', function () {
             return row;
         }
         form.querySelector('[data-add-schedule]').addEventListener('click', () => {
-            const row = addScheduleRow({date: mainDate.value, start: mainStart.value, end: mainEnd.value});
+            addScheduleRow({date: mainDate.value, start: mainStart.value, end: mainEnd.value});
             numberRows();
-            row.scrollIntoView({block: 'nearest'});
+            // Keep the add button under the pointer, even during repeated taps.
+            scheduleList.scrollTop = scheduleList.scrollHeight;
         });
         scheduleList.addEventListener('input', syncSchedules);
         scheduleList.addEventListener('change', syncSchedules);
         form.addEventListener('submit', syncSchedules);
+        form.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing && event.target.matches('input[type=text], [data-schedule-row] input')) {
+                event.preventDefault();
+            }
+        });
 
         // Keep unfinished times on this history entry only, never across students or tabs.
+        const fields = ['activity_type', 'subject', 'title', 'notes', 'color', 'scheduled_date', 'start_minute', 'end_minute'];
+        let timer;
+        let restored = false;
         const draft = history.state?.planTimes;
         if (draft && draft.owner === form.dataset.owner && modal.dataset.hasFormErrors !== 'true'
-                && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
-            mainDate.value = draft.date;
-            mainStart.value = draft.start;
-            mainEnd.value = draft.end;
+                && performance.getEntriesByType('navigation')[0]?.type === 'reload' && draft.fields) {
+            fields.forEach(name => { form.elements[name].value = draft.fields[name]; });
+            modalStudentInputs.forEach(input => { input.checked = draft.students.includes(input.value); });
+            if (form.elements.apply_to_all) form.elements.apply_to_all.checked = draft.all;
+            syncSubjectField();
             scheduleData.value = draft.rows;
+            restored = true;
             openModal();
         }
-        function saveDraft() {
-            const planTimes = modal.classList.contains('is-open') && scheduleList.childElementCount
-                ? {owner: form.dataset.owner, date: mainDate.value, start: mainStart.value,
-                   end: mainEnd.value, rows: scheduleData.value} : null;
-            history.replaceState({...history.state, planTimes}, '');
+        function queueDraft() {
+            clearTimeout(timer);
+            timer = setTimeout(saveDraft, 200);
         }
-        [mainDate, mainStart, mainEnd].forEach(input => {
-            input.addEventListener('input', saveDraft);
-            input.addEventListener('jdp:change', saveDraft);
-        });
+        function saveDraft() {
+            clearTimeout(timer);
+            const planTimes = modal.classList.contains('is-open') && scheduleList.childElementCount
+                ? {
+                    owner: form.dataset.owner, rows: scheduleData.value,
+                    fields: Object.fromEntries(fields.map(name => [name, form.elements[name].value])),
+                    students: modalStudentInputs.filter(input => input.checked).map(input => input.value),
+                    all: Boolean(form.elements.apply_to_all?.checked)
+                } : null;
+            try { history.replaceState({...history.state, planTimes}, ''); }
+            catch { /* A browser history limit must not interrupt editing or submission. */ }
+        }
+        form.addEventListener('input', queueDraft);
+        form.addEventListener('change', queueDraft);
+        mainDate.addEventListener('jdp:change', queueDraft);
+        form.querySelector('[data-toggle-students]')?.addEventListener('click', queueDraft);
+        window.addEventListener('pagehide', saveDraft);
         closeButtons.forEach(button => button.addEventListener('click', saveDraft));
         let saved;
         try { saved = JSON.parse(scheduleData.value || '[]'); }
         catch { saved = []; }
         if (Array.isArray(saved)) saved.filter(row => row && typeof row === 'object').forEach(addScheduleRow);
         numberRows();
+        if (restored || modal.dataset.hasFormErrors === 'true') syncFromModalStudents();
+        else syncFromMainStudents();
     }
-    if (modal?.dataset.hasFormErrors === 'true') syncFromModalStudents();
-    else syncFromMainStudents();
 
     document.querySelectorAll('[data-completion-form]').forEach(form => {
         form.addEventListener('submit', async function (event) {

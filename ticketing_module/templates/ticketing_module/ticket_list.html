@@ -49,6 +49,7 @@
                     </span>
                     <select name="type" class="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pr-9 pl-4 text-xs font-bold text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none transition">
                         <option value="">همه موضوع‌ها</option>
+                        <option value="STUDY" {% if selected_type == "STUDY" %}selected{% endif %}>مطالعه</option>
                         <option value="LESSON" {% if selected_type == "LESSON" %}selected{% endif %}>درسی و آموزشی</option>
                         <option value="TECHNICAL" {% if selected_type == "TECHNICAL" %}selected{% endif %}>پشتیبانی فنی</option>
                         <option value="PSYCHOLOGY" {% if selected_type == "PSYCHOLOGY" %}selected{% endif %}>مشاوره تحصیلی و روانشناسی</option>

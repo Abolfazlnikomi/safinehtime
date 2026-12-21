@@ -47,10 +47,14 @@ def consultant_matches_ticket_gender(user, student):
 
 
 def consultant_can_access(user, ticket):
-    if ticket.current_assignee_user_id == user.id:
-        return consultant_matches_ticket_gender(user, ticket.student)
+    if ticket.current_assignee_user_id:
+        return ticket.current_assignee_user_id == user.id and consultant_matches_ticket_gender(user, ticket.student)
     if ticket.current_queue != TicketQueue.CONSULTANT:
         return False
+    if ticket.ticket_type == TicketType.LESSON:
+        assigned = getattr(ticket.student, "consultant_assignment", None)
+        if assigned and assigned.consultant.is_active:
+            return assigned.consultant_id == user.pk and consultant_matches_ticket_gender(user, ticket.student)
     return bool(
         consultant_scope_ids(
             user,
@@ -97,6 +101,7 @@ def visible_tickets_for(user):
         "student__field__grade__school__province",
         "subject",
         "current_assignee_user",
+        "student__consultant_assignment__consultant",
     )
     if user.is_superuser or user.role == UserRole.ADMIN:
         return queryset
@@ -159,6 +164,13 @@ def route_after_initial_approval(ticket, actor):
     ticket.current_queue = queue
     if not ticket.is_private_consultation:
         ticket.current_assignee_user = None
+        if ticket.ticket_type == TicketType.LESSON and queue == TicketQueue.CONSULTANT:
+            assigned = getattr(ticket.student, "consultant_assignment", None)
+            if assigned and assigned.consultant.is_active:
+                if consultant_matches_ticket_gender(assigned.consultant, ticket.student):
+                    ticket.current_assignee_user = assigned.consultant
+                else:
+                    ticket.current_queue = queue = TicketQueue.ADMIN
     ticket.status = TicketStatus.OPEN
     ticket.save(update_fields=["current_queue", "current_assignee_user", "status", "updated_at"])
     TicketAuditLog.objects.create(

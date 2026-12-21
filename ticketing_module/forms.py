@@ -37,6 +37,7 @@ class TicketCreateForm(forms.ModelForm):
     def __init__(self, *args, student=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.student = student
+        self.fields["ticket_type"].choices = [(k, v) for k, v in TicketType.choices if k != TicketType.STUDY]
         ticket_type = (
             self.data.get(self.add_prefix("ticket_type"))
             if self.is_bound
@@ -159,6 +160,11 @@ class ReferralForm(forms.Form):
 
 
 class TicketEditForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.ticket_type != TicketType.STUDY:
+            self.fields["ticket_type"].choices = [(k, v) for k, v in TicketType.choices if k != TicketType.STUDY]
+
     class Meta:
         model = Ticket
         fields = ["ticket_type", "subject", "status"]
