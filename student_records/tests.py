@@ -290,7 +290,7 @@ class StudentRecordTests(TestCase):
             self.client.force_login(self.admin)
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
-            response.close()
+            self.assertEqual(b''.join(response.streaming_content), output.getvalue())
             self.consultant.accesses.add(self.access)
             self.client.force_login(self.consultant)
             self.assertEqual(self.client.get(url).status_code, 404)

@@ -98,11 +98,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "safineh.wsgi.application"
 
 
-# Database (SQLite برای اجرای مستقیم روی لوکال)
+# PostgreSQL: environment variables take precedence over local development credentials.
+local_password = BASE_DIR / ".local-pg" / "password"
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("DB_NAME", "safineh_db"),
+        "USER": os.getenv("DB_USER", "safineh_user"),
+        "PASSWORD": os.getenv("DB_PASSWORD") or (
+            local_password.read_text().strip()
+            if not os.getenv("DB_HOST") and local_password.is_file() else ""
+        ),
+        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
 

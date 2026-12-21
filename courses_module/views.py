@@ -343,8 +343,9 @@ class EnrollCourseView(RoleRequiredMixin, View):
             if is_admin_or_super:
                 course = get_object_or_404(Course.objects.select_for_update(), slug=decoded_slug)
             else:
+                eligible = courses_for_student(Course.published.all(), request.user)
                 course = get_object_or_404(
-                    courses_for_student(Course.published.select_for_update(), request.user), slug=decoded_slug
+                    Course.objects.select_for_update(), pk__in=eligible.values("pk"), slug=decoded_slug
                 )
 
             if CourseEnrollment.objects.filter(course=course, student=request.user).exists():

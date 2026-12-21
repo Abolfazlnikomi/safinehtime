@@ -167,7 +167,8 @@ def import_structure(user, school, books=None, topics=None):
         return {'errors': errors, 'created': 0, 'reused': 0, 'rows': 0}
     created = reused = processed = 0
     with transaction.atomic():
-        targets = list(schools.select_for_update().order_by('pk'))
+        # PostgreSQL cannot lock a DISTINCT result; lock the matching school rows.
+        targets = list(School.objects.filter(pk__in=schools.values('pk')).select_for_update().order_by('pk'))
         for kind, rows in parsed.items():
             for number, row in rows:
                 try:

@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: safineh_db
       POSTGRES_USER: safineh_user
-      POSTGRES_PASSWORD: strong_safineh_password
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +24,7 @@ services:
     environment:
       - DB_NAME=safineh_db
       - DB_USER=safineh_user
-      - DB_PASSWORD=strong_safineh_password
+      - DB_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in .env}
       - DB_HOST=db
       - DB_PORT=5432
     depends_on:

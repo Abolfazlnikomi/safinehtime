@@ -1,0 +1,7 @@
+.local-pg
+.env*
+.git
+.idea
+*.sqlite3*
+**/__pycache__
+.venv
