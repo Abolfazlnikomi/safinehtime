@@ -69,6 +69,14 @@
                         <i class="fa-solid fa-inbox text-[10px]"></i>
                         صف: {{ ticket.get_current_queue_display }}
                     </span>
+                    {% if can_close %}
+                    <form method="post" action="{% url 'ticketing:close' ticket.pk %}" onsubmit="return confirm('تیکت بسته شود؟ پس از بستن، امکان ارسال پیام جدید وجود ندارد.')">
+                        {% csrf_token %}
+                        <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100">
+                            <i class="fa-solid fa-lock" aria-hidden="true"></i> بستن تیکت
+                        </button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
         </div>

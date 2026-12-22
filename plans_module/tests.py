@@ -228,16 +228,7 @@ class PlansModuleTests(TestCase):
         self.client.force_login(self.student_user)
         url = reverse("plans_module:toggle_completion", args=[entry.pk])
         self.client.post(url)
-        session = self.student_user.study_sessions.get()
-        self.assertEqual(session.duration_minutes, 60)
-        self.assertEqual(session.studied_on, entry.scheduled_date)
-        self.assertTrue(session.description)
-        self.assertNotIn(session.subject, session.description)
-        session.description = session.subject
-        self.assertEqual(session.display_description, "")
-        session.description = f"انجام برنامهٔ {session.subject} از 08:00 تا 09:00"
-        self.assertEqual(session.display_description, "از 08:00 تا 09:00")
-        self.assertEqual(session.completion.entry, entry)
+        self.assertFalse(self.student_user.study_sessions.exists())
         self.assertTrue(
             PlanCompletion.objects.filter(entry=entry, week_start=current_week_start()).exists()
         )

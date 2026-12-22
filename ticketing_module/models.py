@@ -174,7 +174,7 @@ class TicketAuditLog(models.Model):
     ticket = models.ForeignKey(
         Ticket, on_delete=models.CASCADE, related_name="logs"
     )
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True)
     action = models.CharField(max_length=30, choices=Action.choices)
 
     # فیلدهای مشاور نسخه قبلی برای جلوگیری از حذف اطلاعات باقی مانده‌اند.

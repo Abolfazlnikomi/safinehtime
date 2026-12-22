@@ -122,6 +122,42 @@ class TicketingFlowTests(TestCase):
         )
         return ticket, message
 
+    def test_close_requires_staff_access_and_blocks_replies(self):
+        ticket, message = self.create_ticket()
+        url = reverse("ticketing:close", args=[ticket.pk])
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_login(self.other_trustee)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_login(User.objects.create_user(username="closer", role=UserRole.ADMIN))
+        self.assertContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), url)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.client.post(reverse("ticketing:add_message", args=[ticket.pk]), {"content": "reply"})
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, TicketStatus.CLOSED)
+        self.assertIsNotNone(ticket.closed_at)
+        self.assertEqual(ticket.messages.count(), 1)
+
+    def test_expiry_uses_latest_message_and_runs_once(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from django.core.management import call_command
+
+        stale, _ = self.create_ticket()
+        active, _ = self.create_ticket()
+        old = timezone.now() - timedelta(days=4)
+        Ticket.objects.update(created_at=old)
+        TicketMessage.objects.update(created_at=old, edited_at=timezone.now())
+        TicketMessage.objects.create(ticket=active, sender=self.student_user, content="new")
+        call_command("close_inactive_tickets")
+        call_command("close_inactive_tickets")
+        stale.refresh_from_db()
+        active.refresh_from_db()
+        self.assertEqual(stale.status, TicketStatus.CLOSED)
+        self.assertIsNone(stale.logs.get(action=TicketAuditLog.Action.CLOSED).actor)
+        self.assertNotEqual(active.status, TicketStatus.CLOSED)
+
     def test_ticket_alerts_respect_approval_scope_and_sender(self):
         from django.utils import timezone
         from .notifications import ticket_notifications

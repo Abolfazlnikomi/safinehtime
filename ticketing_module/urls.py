@@ -11,6 +11,7 @@ urlpatterns = [
     path("messages/<int:message_id>/moderate/", views.moderate_message, name="moderate_message"),
     path("messages/<int:message_id>/edit/", views.edit_message, name="edit_message"),
     path("<int:pk>/", views.ticket_detail, name="detail"),
+    path("<int:pk>/close/", views.close_ticket, name="close"),
     path("<int:pk>/message/", views.add_message, name="add_message"),
     path("<int:pk>/refer/", views.refer_ticket, name="refer"),
     path("<int:pk>/edit/", views.edit_ticket, name="edit"),

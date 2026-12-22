@@ -206,7 +206,8 @@ class StudySessionTests(TestCase):
         self.assertEqual([day["studied_on"] for day in recent_days], [self.today])
         all_days = self.client.get(url, {"period": "all"})
         self.assertContains(all_days, "روزهای ثبت‌شده")
-        self.assertContains(all_days, 'type="hidden" name="date"', count=2)
+        self.assertContains(all_days, 'type="hidden" name="date"', count=1)
+        self.assertContains(all_days, 'class="study-day-ticket"', count=2)
         self.assertNotContains(all_days, "jalalidatepicker")
         days = all_days.context["registered_days"]
         self.assertEqual([day["studied_on"] for day in days], [self.today, selected_date])

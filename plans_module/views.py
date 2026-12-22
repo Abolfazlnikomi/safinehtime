@@ -375,7 +375,6 @@ def plan_delete(request, pk):
 def toggle_completion(request, pk):
     if request.method != "POST":
         raise PermissionDenied
-    from study_module.models import StudySession
 
     entry = get_object_or_404(PlanEntry.objects.select_for_update(of=("self",)), pk=pk,
                               student__user=request.user, is_active=True)
@@ -383,19 +382,7 @@ def toggle_completion(request, pk):
     week_start = current_week_start(entry.scheduled_date or today)
     completion, created = PlanCompletion.objects.get_or_create(entry=entry, week_start=week_start)
     if not created:
-        StudySession.objects.filter(completion=completion, student=request.user).delete()
         completion.delete()
-    elif entry.activity_type in (ActivityType.SUBJECT, ActivityType.LEARNING):
-        subject = entry.display_title.strip()
-        description = next(
-            (value for value in (entry.notes.strip(), entry.title.strip()) if value and value != subject),
-            f"از {entry.start_label} تا {entry.end_label}",
-        )
-        StudySession.objects.create(
-            student=request.user, completion=completion, subject=subject[:80],
-            duration_minutes=entry.duration_minutes, studied_on=min(entry.scheduled_date or today, today),
-            description=description,
-        )
     completed = created
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"completed": completed, "entry_id": entry.pk})

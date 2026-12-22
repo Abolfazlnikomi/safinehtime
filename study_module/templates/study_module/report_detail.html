@@ -36,19 +36,54 @@
           <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </a>
         {% if can_ticket %}
-        <details class="study-day-ticket">
-          <summary>ثبت تیکت مطالعه</summary>
-          <form method="post" action="{% url 'study_module:day_ticket' student.pk %}">
-            {% csrf_token %}
-            <input type="hidden" name="date" value="{{ day.date_label }}">
-            <textarea aria-label="پیام مطالعه {{ day.date_label }}" required maxlength="3000" name="content" rows="3" placeholder="پیام برای دانش‌آموز دربارهٔ این روز"></textarea>
-            <button class="study-button" type="submit">ارسال تیکت</button>
-          </form>
-        </details>
+        <button class="study-day-ticket" type="button" aria-haspopup="dialog"
+                data-date="{{ day.date_label }}" data-duration="{{ day.duration }}" aria-label="ثبت تیکت مطالعه {{ day.date_label }}">
+          <i class="fa-regular fa-comment-dots" aria-hidden="true"></i> ثبت تیکت مطالعه
+        </button>
         {% endif %}
       </li>
       {% endfor %}
     </ul>
+    {% if can_ticket %}
+    <dialog id="study-ticket" aria-labelledby="study-ticket-title" dir="rtl">
+      <form method="post" action="{% url 'study_module:day_ticket' student.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="date">
+        <header>
+          <h3 id="study-ticket-title"><i class="fa-regular fa-comment-dots" aria-hidden="true"></i> تیکت مطالعه</h3>
+          <button type="button" aria-label="بستن" data-dismiss>×</button>
+        </header>
+        <div class="ticket-context">
+          <strong>{{ student.user.get_full_name|default:student.user.username }}</strong>
+          <span></span>
+        </div>
+        <label for="study-message">پیام برای دانش‌آموز</label>
+        <textarea id="study-message" autofocus required maxlength="3000" name="content" rows="5" placeholder="دربارهٔ مطالعهٔ این روز بنویسید…"></textarea>
+        <footer>
+          <button type="submit"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i> ارسال تیکت</button>
+          <button type="button" data-dismiss>انصراف</button>
+        </footer>
+      </form>
+    </dialog>
+    <script>
+      (() => {
+        const dialog = document.getElementById('study-ticket');
+        const form = dialog.querySelector('form');
+        document.querySelectorAll('.study-day-ticket').forEach(button => {
+          button.addEventListener('click', () => {
+            const {date, duration} = button.dataset;
+            form.reset();
+            form.elements.date.value = date;
+            dialog.querySelector('.ticket-context span').textContent = date + '  ·  ' + duration;
+            dialog.showModal();
+          });
+        });
+        dialog.querySelectorAll('[data-dismiss]').forEach(button => {
+          button.addEventListener('click', () => dialog.close());
+        });
+      })();
+    </script>
+    {% endif %}
     {% else %}
     <p class="study-days-empty">در این بازه روزی ثبت نشده است. برای بررسی تاریخ‌های قدیمی‌تر، بازه «همهٔ زمان‌ها» را انتخاب کنید.</p>
     {% endif %}

@@ -1,4 +1,7 @@
-from django.db.models import Q
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from auth_module.models import Consultant, ProvinceTrustee, UserRole
@@ -7,6 +10,7 @@ from .models import (
     ModerationStatus,
     Ticket,
     TicketAuditLog,
+    TicketMessage,
     TicketQueue,
     TicketStatus,
     TicketType,
@@ -196,10 +200,43 @@ def auto_approve_for(user):
     }
 
 
+def can_close_ticket(user, ticket):
+    return (
+        ticket.status != TicketStatus.CLOSED
+        and (user.is_superuser or user.role in {
+            UserRole.ADMIN, UserRole.CONSULTANT, UserRole.PROVINCE_TRUSTEE,
+        })
+        and can_access_ticket(user, ticket)
+    )
+
+
+@transaction.atomic
 def close_ticket(ticket, actor):
     ticket.status = TicketStatus.CLOSED
     ticket.closed_at = timezone.now()
     ticket.save(update_fields=["status", "closed_at", "updated_at"])
     TicketAuditLog.objects.create(
-        ticket=ticket, actor=actor, action=TicketAuditLog.Action.CLOSED
+        ticket=ticket, actor=actor, action=TicketAuditLog.Action.CLOSED,
     )
+
+
+@transaction.atomic
+def close_inactive_tickets(queryset=None):
+    now = timezone.now()
+    cutoff = now - timedelta(days=3)
+    recent = TicketMessage.objects.filter(ticket_id=OuterRef("pk"), created_at__gte=cutoff)
+    if queryset is None:
+        queryset = Ticket.objects.all()
+    stale = queryset.filter(created_at__lt=cutoff).exclude(status=TicketStatus.CLOSED).filter(~Exists(recent))
+    # A reply can commit while we wait for its ticket lock. Recheck after locking.
+    locked = list(stale.order_by("pk").select_for_update().values_list("pk", flat=True))
+    if not locked:
+        return 0
+    ids = list(stale.filter(pk__in=locked).values_list("pk", flat=True))
+    Ticket.objects.filter(pk__in=ids).update(status=TicketStatus.CLOSED, closed_at=now, updated_at=now)
+    TicketAuditLog.objects.bulk_create([
+        TicketAuditLog(ticket_id=pk, action=TicketAuditLog.Action.CLOSED,
+                       description="بسته‌شدن خودکار پس از سه روز بدون پیام")
+        for pk in ids
+    ])
+    return len(ids)

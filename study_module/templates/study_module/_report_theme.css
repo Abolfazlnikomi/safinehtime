@@ -83,9 +83,40 @@
 .study-rank-high { color:#065f46; background:#d1fae5; }
 .study-rank-mid { color:#1e40af; background:#dbeafe; }
 .study-rank-low { color:#991b1b; background:#fee2e2; }
-.study-day-ticket { margin:6px 0 12px; font-size:13px; color:#4338ca; }
-.study-day-ticket summary { cursor:pointer; font-weight:700; padding:6px; }
-.study-day-ticket textarea { display:block; width:100%; padding:10px; margin-bottom:8px; border-radius:10px; border:1px solid #cbd5e1; color:#1e293b; }
+.study-day-list > li { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.study-day-ticket, #study-ticket button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 12px; padding: 10px 14px; min-height: 42px;
+  font: inherit; font-size: .83rem; font-weight: 750; cursor: pointer;
+  background: #eef2ff; color: #4338ca;
+}
+.study-day-ticket:hover, #study-ticket button:hover { filter: brightness(.94); }
+#study-ticket {
+  width: min(460px, calc(100% - 28px)); max-height: 90dvh; margin: auto;
+  border: 0; padding: clamp(16px, 4vw, 26px); border-radius: 22px;
+  color: #1e293b; background: white; box-shadow: 0 24px 80px #10163440;
+}
+#study-ticket::backdrop { background: #11193688; backdrop-filter: blur(4px); }
+#study-ticket header, #study-ticket footer, #study-ticket h3 {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+}
+#study-ticket header { justify-content: space-between; }
+#study-ticket h3 { font-size: 1.1rem; font-weight: 850; }
+#study-ticket h3 i { color: #4f46e5; }
+#study-ticket header button { font-size: 1.4rem; line-height: 1; padding: 0; width: 42px; }
+#study-ticket .ticket-context {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;
+  margin: 16px 0; padding: 14px; border-radius: 14px; background: #f0f4ff;
+  color: #3730a3; font-size: .85rem; overflow-wrap: anywhere;
+}
+#study-ticket label { font-size: .88rem; font-weight: 700; }
+#study-ticket textarea {
+  display: block; width: 100%; margin: 8px 0 18px; padding: 12px;
+  border: 1px solid #cbd5e1; border-radius: 14px; font: inherit; font-size: 1rem;
+  line-height: 1.9; color: #1e293b; background: #fff; resize: vertical;
+}
+#study-ticket textarea:focus { outline: 3px solid #e0e7ff; border-color: #6366f1; }
+#study-ticket button[type="submit"] { flex: 1; background: #4338ca; color: white; }
 .study-staff-report .study-neon-button {
   background: linear-gradient(120deg, #7862d9, #6251c3); color: #fff;
   min-height: 44px; padding-inline: 23px; border-radius: 12px; border-color: #6b56ca;
@@ -177,7 +208,7 @@
 }
 .study-day-link {
   display: grid;
-  height: 100%;
+  flex: 1;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;

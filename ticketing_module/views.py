@@ -27,6 +27,9 @@ from .models import (
 )
 from .services import (
     STAFF_ROLES,
+    can_close_ticket,
+    close_inactive_tickets,
+    close_ticket as mark_closed,
     can_access_ticket,
     route_after_initial_approval,
     student_profile_for,
@@ -82,7 +85,9 @@ def _set_ticket_after_direct_text_message(ticket, sender):
 @transaction.atomic
 def edit_message(request, message_id):
     message = get_object_or_404(TicketMessage.objects.select_for_update(), pk=message_id)
-    ticket = message.ticket
+    ticket = Ticket.objects.select_for_update().get(pk=message.ticket_id)
+    if ticket.status == TicketStatus.CLOSED:
+        raise PermissionDenied
     if (message.sender_id != request.user.pk or message.moderation_status == ModerationStatus.REJECTED
             or not can_access_ticket(request.user, ticket)):
         raise PermissionDenied
@@ -103,6 +108,7 @@ def edit_message(request, message_id):
 
 @role_required(*ALL_ROLES)
 def ticket_list(request):
+    close_inactive_tickets()
     tickets = visible_tickets_for(request.user)
 
     status = request.GET.get("status")
@@ -236,6 +242,7 @@ def _visible_messages(ticket, user):
 
 @role_required(*ALL_ROLES)
 def ticket_detail(request, pk):
+    close_inactive_tickets(Ticket.objects.filter(pk=pk))
     ticket = get_object_or_404(
         Ticket.objects.select_related(
             "student__user",
@@ -300,8 +307,9 @@ def ticket_detail(request, pk):
         "ticketing_module/ticket_detail.html",
         {
             "ticket": ticket,
+            "can_close": can_close_ticket(request.user, ticket),
             "ticket_messages": _visible_messages(ticket, request.user),
-            "can_edit_messages": request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONSULTANT),
+            "can_edit_messages": ticket.status != TicketStatus.CLOSED and (request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONSULTANT)),
             "message_form": TicketMessageForm(),
             "referral_form": ReferralForm(
                 actor=request.user,
@@ -309,9 +317,9 @@ def ticket_detail(request, pk):
             ),
             "edit_form": TicketEditForm(instance=ticket),
             "previous_tickets": previous_tickets,
-            "can_moderate": can_moderate,
-            "can_edit": can_edit,
-            "can_refer": can_refer,
+            "can_moderate": can_moderate and ticket.status != TicketStatus.CLOSED,
+            "can_edit": can_edit and ticket.status != TicketStatus.CLOSED,
+            "can_refer": can_refer and ticket.status != TicketStatus.CLOSED,
             "can_view_student_academic_details": (
                 request.user.role != UserRole.CONSULTANT
             ),
@@ -320,11 +328,24 @@ def ticket_detail(request, pk):
 
 
 @role_required(*ALL_ROLES)
+@require_POST
+@transaction.atomic
+def close_ticket(request, pk):
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
+    if not can_close_ticket(request.user, ticket):
+        raise PermissionDenied
+    mark_closed(ticket, request.user)
+    return redirect("ticketing:detail", pk=pk)
+
+
+@role_required(*ALL_ROLES)
+@transaction.atomic
 def add_message(request, pk):
     if request.method != "POST":
         raise PermissionDenied
 
-    ticket = get_object_or_404(Ticket, pk=pk)
+    close_inactive_tickets(Ticket.objects.filter(pk=pk))
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
 
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied
@@ -410,6 +431,7 @@ def moderation_queue(request):
             moderation_status=ModerationStatus.PENDING,
             ticket__in=visible_tickets_for(request.user),
         )
+        .exclude(ticket__status=TicketStatus.CLOSED)
         .select_related(
             "ticket__student__user",
             "ticket__subject",
@@ -431,19 +453,20 @@ def moderation_queue(request):
     UserRole.CONTENT_MODERATOR,
     UserRole.ADMIN,
 )
+@transaction.atomic
 def moderate_message(request, message_id):
     if request.method != "POST":
         raise PermissionDenied
 
     item = get_object_or_404(
-        TicketMessage.objects.select_related(
+        TicketMessage.objects.select_for_update().select_related(
             "ticket",
             "sender",
         ),
         pk=message_id,
     )
 
-    if not can_access_ticket(request.user, item.ticket):
+    if item.ticket.status == TicketStatus.CLOSED or not can_access_ticket(request.user, item.ticket):
         raise PermissionDenied
 
     form = ModerationForm(request.POST)
@@ -538,13 +561,15 @@ def moderate_message(request, message_id):
     UserRole.PROVINCE_TRUSTEE,
     UserRole.ADMIN,
 )
+@transaction.atomic
 def refer_ticket(request, pk):
     if request.method != "POST":
         raise PermissionDenied
 
-    ticket = get_object_or_404(Ticket, pk=pk)
+    close_inactive_tickets(Ticket.objects.filter(pk=pk))
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
 
-    if ticket.is_private_consultation or not can_access_ticket(request.user, ticket):
+    if ticket.status == TicketStatus.CLOSED or ticket.is_private_consultation or not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
     form = ReferralForm(
@@ -602,16 +627,18 @@ def refer_ticket(request, pk):
     UserRole.PROVINCE_TRUSTEE,
     UserRole.ADMIN,
 )
+@transaction.atomic
 def edit_ticket(request, pk):
     if request.method != "POST":
         raise PermissionDenied
 
-    ticket = get_object_or_404(Ticket, pk=pk)
+    close_inactive_tickets(Ticket.objects.filter(pk=pk))
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=pk)
 
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
-    if ticket.is_private_consultation:
+    if ticket.is_private_consultation or ticket.status == TicketStatus.CLOSED:
         raise PermissionDenied
     old_type = ticket.ticket_type
     old_subject = ticket.subject
@@ -625,6 +652,8 @@ def edit_ticket(request, pk):
     if form.is_valid():
         with transaction.atomic():
             ticket = form.save()
+            if ticket.status == TicketStatus.CLOSED:
+                mark_closed(ticket, request.user)
 
             if old_type != ticket.ticket_type:
                 TicketAuditLog.objects.create(
