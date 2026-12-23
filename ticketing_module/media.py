@@ -34,23 +34,20 @@ def classify(file):
     return ""
 
 
-class StudentVoiceMixin:
+class TicketMediaMixin:
+    def clean_attachment(self):
+        file = self.cleaned_data.get("attachment")
+        self.media_kind = classify(file) if file else ""
+        return file
+
     def clean(self):
         data = super().clean()
         if not data.get("content") and "attachment" not in self.errors:
-            file = data.get("attachment")
-            if file and classify(file) == "audio":
-                data["content"] = "پیام صوتی"
+            if data.get("attachment"):
+                data["content"] = "پیام صوتی" if self.media_kind == "audio" else "پیوست"
             else:
-                self.add_error("content", "متن پیام را بنویسید یا یک پیام صوتی ضبط کنید.")
+                self.add_error("content", "متن پیام را بنویسید، فایل انتخاب کنید یا صدا ضبط کنید.")
         return data
-
-
-def clean_attachment(self):
-    file = self.cleaned_data.get("attachment")
-    if file:
-        classify(file)
-    return file
 
 
 def purge_videos():

@@ -9,11 +9,15 @@
     function preview() {
         const topic = form.querySelector('[name=ticket_type]:checked');
         const lesson = topic?.value === 'LESSON';
+        const custom = topic?.value === 'CUSTOM';
+        document.getElementById('custom-topic-box').hidden = !custom;
+        fields.custom_topic.disabled = !custom;
+        fields.custom_topic.required = custom;
         document.getElementById('subject-box').hidden = !lesson;
         fields.subject.disabled = !lesson;
         fields.subject.required = lesson;
         document.getElementById('topic-preview').textContent =
-            (topic?.closest('label').querySelector('strong').textContent || 'انتخاب نشده') +
+            ((custom && fields.custom_topic.value.trim()) || topic?.closest('label').querySelector('strong').textContent || 'انتخاب نشده') +
             (lesson && fields.subject.value ? ' · ' + fields.subject.value : '');
         document.getElementById('target-preview').textContent = selected()?.dataset.label || 'انتخاب نشده';
     }
@@ -62,6 +66,7 @@
         if (key !== 'field') fields.field.value = '';
         refresh();
     });
+    fields.custom_topic.addEventListener('input', preview);
     fields.q.addEventListener('input', () => refresh(1, 280));
     fields.q.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); refresh(); }

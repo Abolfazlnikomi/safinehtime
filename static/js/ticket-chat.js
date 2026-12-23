@@ -42,8 +42,9 @@
     } finally { polling = false; }
   }
   form.addEventListener('submit', async e => {
+    if (e.defaultPrevented) return;
     e.preventDefault();
-    if (e.defaultPrevented || sending || form.querySelector('.recording,.voice-toggle:disabled')) return;
+    if (sending || form.querySelector('.recording,.voice-toggle:disabled')) return;
     sending = true;
     const body = new FormData(form);
     const controls = Array.from(form.elements).filter(control => !control.disabled);

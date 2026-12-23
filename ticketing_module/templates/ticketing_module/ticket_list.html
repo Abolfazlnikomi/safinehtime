@@ -53,6 +53,7 @@
                         <option value="STUDY" {% if selected_type == "STUDY" %}selected{% endif %}>مطالعه</option>
                         <option value="LESSON" {% if selected_type == "LESSON" %}selected{% endif %}>درسی و آموزشی</option>
                         <option value="TECHNICAL" {% if selected_type == "TECHNICAL" %}selected{% endif %}>پشتیبانی فنی</option>
+                        <option value="CUSTOM" {% if selected_type == "CUSTOM" %}selected{% endif %}>موضوع دلخواه</option>
                         <option value="PSYCHOLOGY" {% if selected_type == "PSYCHOLOGY" %}selected{% endif %}>مشاوره تحصیلی و روانشناسی</option>
                     </select>
                     <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
@@ -132,7 +133,7 @@
                                     {% if ticket.ticket_type == 'LESSON' %}bg-blue-50 text-blue-700 border border-blue-100
                                     {% elif ticket.ticket_type == 'PSYCHOLOGY' %}bg-purple-50 text-purple-700 border border-purple-100
                                     {% else %}bg-amber-50 text-amber-700 border border-amber-100{% endif %}">
-                                    {{ ticket.get_ticket_type_display }}
+                                    {{ ticket.topic_label }}
                                 </span>
                                 {% if ticket.subject %}
                                     <span class="block text-[11px] font-medium text-slate-500">
@@ -213,7 +214,7 @@
                             {% if ticket.ticket_type == 'LESSON' %}bg-blue-50 text-blue-700
                             {% elif ticket.ticket_type == 'PSYCHOLOGY' %}bg-purple-50 text-purple-700
                             {% else %}bg-amber-50 text-amber-700{% endif %}">
-                            {{ ticket.get_ticket_type_display }}
+                            {{ ticket.topic_label }}
                         </span>
                     </div>
 

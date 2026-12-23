@@ -1,5 +1,5 @@
 from django import forms
-from ticketing_module.media import StudentVoiceMixin, clean_attachment
+from ticketing_module.media import TicketMediaMixin
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
@@ -16,8 +16,7 @@ INPUT_CLASS = (
 )
 
 
-class TicketCreateForm(StudentVoiceMixin, forms.ModelForm):
-    clean_attachment = clean_attachment
+class TicketCreateForm(TicketMediaMixin, forms.ModelForm):
 
     content = forms.CharField(
         required=False,
@@ -41,7 +40,9 @@ class TicketCreateForm(StudentVoiceMixin, forms.ModelForm):
     def __init__(self, *args, student=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.student = student
-        self.fields["ticket_type"].choices = [(k, v) for k, v in TicketType.choices if k != TicketType.STUDY]
+        self.fields["ticket_type"].choices = [
+            (k, v) for k, v in TicketType.choices if k not in (TicketType.STUDY, TicketType.CUSTOM)
+        ]
         ticket_type = (
             self.data.get(self.add_prefix("ticket_type"))
             if self.is_bound
@@ -63,21 +64,10 @@ class TicketCreateForm(StudentVoiceMixin, forms.ModelForm):
         return cleaned
 
 
-class TicketMessageForm(forms.ModelForm):
+class TicketMessageForm(TicketMediaMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["content"].required = False
-
-    def clean(self):
-        data = super().clean()
-        if not data.get("content"):
-            if not data.get("attachment"):
-                raise forms.ValidationError("متن یا پیوست لازم است.")
-            from .media import classify
-            data["content"] = "پیام صوتی" if classify(data["attachment"]) == "audio" else "پیوست"
-        return data
-
-    clean_attachment = clean_attachment
 
     class Meta:
         model = TicketMessage
@@ -181,8 +171,11 @@ class ReferralForm(forms.Form):
 class TicketEditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.ticket_type != TicketType.STUDY:
-            self.fields["ticket_type"].choices = [(k, v) for k, v in TicketType.choices if k != TicketType.STUDY]
+        self.fields["ticket_type"].choices = [
+            (k, v) for k, v in TicketType.choices
+            if (k != TicketType.STUDY or self.instance.ticket_type == TicketType.STUDY)
+            and (k != TicketType.CUSTOM or self.instance.ticket_type == TicketType.CUSTOM)
+        ]
 
     class Meta:
         model = Ticket
@@ -203,7 +196,9 @@ class TicketEditForm(forms.ModelForm):
         return cleaned
 
 
-class StaffTicketForm(forms.Form):
+class StaffTicketForm(TicketMediaMixin, forms.Form):
+    custom_topic = forms.CharField(required=False, max_length=100, label="موضوع دلخواه")
+    attachment = forms.FileField(required=False, label="فایل پیوست")
     ticket_type = forms.ChoiceField(
         choices=[(k, v) for k, v in TicketType.choices if k != TicketType.STUDY],
         widget=forms.RadioSelect, label="موضوع",
@@ -217,7 +212,7 @@ class StaffTicketForm(forms.Form):
     recipient = forms.CharField(label="گیرنده", max_length=20, error_messages={"required": "گیرنده را انتخاب کنید."})
     title = forms.CharField(label="عنوان", max_length=255, widget=forms.TextInput(
         attrs={"placeholder": "عنوان کوتاه و روشن برای تیکت"}))
-    content = forms.CharField(label="پیام", widget=forms.Textarea(
+    content = forms.CharField(required=False, label="پیام", widget=forms.Textarea(
         attrs={"rows": 5, "placeholder": "پیام خود را برای دانش‌آموز بنویسید…"}))
 
     def __init__(self, *args, actor, **kwargs):
@@ -235,6 +230,9 @@ class StaffTicketForm(forms.Form):
         titles = subjects.order_by("title").values_list("title", flat=True).distinct()
         self.fields["subject"].choices = [("", "انتخاب درس")] + [(x, x) for x in titles]
         self.lesson = self["ticket_type"].value() == TicketType.LESSON
+        self.custom = self["ticket_type"].value() == TicketType.CUSTOM
+        self.fields["custom_topic"].required = self.custom
+        self.fields["custom_topic"].disabled = not self.custom
         self.fields["subject"].required = self.lesson
         self.subjects = {}
         if self.lesson:

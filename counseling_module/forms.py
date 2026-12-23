@@ -1,5 +1,5 @@
 from django import forms
-from ticketing_module.media import StudentVoiceMixin, clean_attachment
+from ticketing_module.media import TicketMediaMixin
 from django.contrib.auth import get_user_model
 
 from auth_module.models import UserRole
@@ -37,8 +37,7 @@ class AssignmentForm(forms.ModelForm):
         )
 
 
-class PrivateCounselingTicketForm(StudentVoiceMixin, forms.Form):
-    clean_attachment = clean_attachment
+class PrivateCounselingTicketForm(TicketMediaMixin, forms.Form):
 
     title = forms.CharField(
         label="موضوع گفت‌وگو",

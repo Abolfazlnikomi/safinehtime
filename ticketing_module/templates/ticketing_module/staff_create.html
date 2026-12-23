@@ -15,12 +15,15 @@
         <p>موضوع را انتخاب کنید، گیرنده را پیدا کنید و پیامتان را بنویسید.</p></div>
     </header>
     <div class="ticket-layout">
-        <form method="post" id="staff-ticket" class="ticket-card" action="{% url 'ticketing:create' %}">
+        <form method="post" enctype="multipart/form-data" id="staff-ticket" class="ticket-card" action="{% url 'ticketing:create' %}">
             {% csrf_token %}
             {% if form.errors %}<div class="ticket-alert" role="alert">لطفاً موارد مشخص‌شده را بررسی کنید. {{ form.non_field_errors }}</div>{% endif %}
             <fieldset class="ticket-section">
                 <legend><span class="ticket-step">۱</span> موضوع تیکت</legend>
                 {% include 'ticketing_module/_topics.html' %}
+                <div id="custom-topic-box" class="ticket-subject ticket-field" {% if not form.custom %}hidden{% endif %}>
+                    {{ form.custom_topic.label_tag }}{{ form.custom_topic }}{{ form.custom_topic.errors }}
+                </div>
                 <div id="subject-box" class="ticket-subject ticket-field" {% if not form.lesson %}hidden{% endif %}>
                     <label for="id_subject">درس مرتبط</label>{{ form.subject }}{{ form.subject.errors }}
                     <p class="ticket-hint">فقط دانش‌آموزانی نمایش داده می‌شوند که این درس را دارند.</p>
@@ -38,6 +41,12 @@
                 <h3><span class="ticket-step">۳</span> متن تیکت</h3>
                 <div class="ticket-field">{{ form.title.label_tag }}{{ form.title }}{{ form.title.errors }}</div>
                 <div class="ticket-field">{{ form.content.label_tag }}{{ form.content }}{{ form.content.errors }}</div>
+                <div class="ticket-attachment">
+                    <label for="id_attachment"><i class="fa-solid fa-paperclip"></i> فایل پیوست یا پیام صوتی</label>
+                    <p class="ticket-hint">می‌توانید بدون نوشتن متن، فایل بفرستید یا صدا ضبط کنید.</p>
+                    {{ form.attachment }}{{ form.attachment.errors }}
+                    {% include 'ticketing_module/_voice.html' %}
+                </div>
             </section>
             <footer class="ticket-actions">
                 <button class="ticket-submit" type="submit">ارسال تیکت <i class="fa-regular fa-paper-plane"></i></button>
@@ -56,4 +65,4 @@
     </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/staff-ticket.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/staff-ticket.js' %}?v=2" defer></script>{% endblock %}

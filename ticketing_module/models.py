@@ -8,6 +8,7 @@ from users_module.models import Subject
 
 class TicketType(models.TextChoices):
     STUDY = "STUDY", "مطالعه"
+    CUSTOM = "CUSTOM", "موضوع دلخواه"
     LESSON = "LESSON", "درسی"
     TECHNICAL = "TECHNICAL", "فنی"
     PSYCHOLOGY = "PSYCHOLOGY", "روانشناسی و مشاوره"
@@ -37,6 +38,14 @@ class ModerationStatus(models.TextChoices):
 class Ticket(models.Model):
     study_date = models.DateField(null=True, blank=True)
     title = models.CharField(max_length=255)
+    custom_topic = models.CharField(max_length=100, blank=True)
+
+    @property
+    def topic_label(self):
+        if self.ticket_type == TicketType.CUSTOM and self.custom_topic:
+            return self.custom_topic
+        return self.get_ticket_type_display()
+
     student = models.ForeignKey(
         Student, on_delete=models.CASCADE, related_name="tickets"
     )

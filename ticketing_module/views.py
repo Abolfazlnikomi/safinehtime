@@ -56,9 +56,11 @@ def ticket_attachment(request, name):
     from pathlib import Path
     from mimetypes import guess_type
 
-    item = get_object_or_404(TicketMessage.objects.select_related("ticket__student__user"),
-                             attachment="ticket_attachments/" + name)
-    if not can_access_ticket(request.user, item.ticket) or item.video_expired:
+    items = TicketMessage.objects.select_related("ticket__student__user").filter(
+        attachment="ticket_attachments/" + name, ticket__in=visible_tickets_for(request.user)
+    )
+    item = items.first()
+    if not item or not can_access_ticket(request.user, item.ticket) or item.video_expired:
         raise Http404
     reviewer = request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONTENT_MODERATOR)
     if not reviewer and item.sender_id != request.user.pk and (
@@ -175,7 +177,8 @@ def staff_ticket_create(request):
 
     initial = request.GET.dict()
     initial["recipient"] = request.GET.get("student", "")
-    form = StaffTicketForm(request.POST if request.method == "POST" else None, actor=request.user, initial=initial)
+    form = StaffTicketForm(request.POST if request.method == "POST" else None, request.FILES or None,
+                           actor=request.user, initial=initial)
     if form.is_valid():
         data = form.cleaned_data
         broadcast = data["recipient"] == "all"
@@ -184,15 +187,23 @@ def staff_ticket_create(request):
         with transaction.atomic():
             tickets = Ticket.objects.bulk_create([
                 Ticket(student=s, title=data["title"], status=TicketStatus.OPEN, ticket_type=data["ticket_type"],
+                       custom_topic=data["custom_topic"] if form.custom else "",
                        subject_id=form.subjects.get(s.field_id),
                        is_private_consultation=True, current_queue=queue, current_assignee_user=request.user)
                 for s in recipients
             ])
-            TicketMessage.objects.bulk_create([
+            outgoing = [
                 TicketMessage(ticket=t, sender=request.user, content=data["content"],
+                              media_kind=form.media_kind,
                               moderation_status=ModerationStatus.APPROVED, is_approved_by_moderator=True)
                 for t in tickets
-            ])
+            ]
+            upload = data["attachment"]
+            if upload:
+                outgoing[0].attachment.save(upload.name, upload, save=False)
+                for message in outgoing[1:]:
+                    message.attachment = outgoing[0].attachment.name
+            TicketMessage.objects.bulk_create(outgoing)
             TicketAuditLog.objects.bulk_create([
                 TicketAuditLog(ticket=t, actor=request.user, action=TicketAuditLog.Action.CREATED,
                                to_queue=queue, metadata={"broadcast": broadcast}) for t in tickets

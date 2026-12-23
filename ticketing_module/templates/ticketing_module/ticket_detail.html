@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load shamsi static %}
-{% block extra_js %}<script src="{% static 'js/ticket-chat.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/ticket-chat.js' %}?v=3" defer></script>{% endblock %}
 
 {% block title %}تیکت #{{ ticket.pk }} | {{ ticket.title }}{% endblock %}
 {% block page_title %}جزئیات تیکت #{{ ticket.pk }}{% endblock %}
@@ -31,7 +31,7 @@
                             {% if ticket.ticket_type == 'LESSON' %}<i class="fa-solid fa-book-open text-[11px]"></i>
                             {% elif ticket.ticket_type == 'PSYCHOLOGY' %}<i class="fa-solid fa-brain text-[11px]"></i>
                             {% else %}<i class="fa-solid fa-wrench text-[11px]"></i>{% endif %}
-                            {{ ticket.get_ticket_type_display }}
+                            {{ ticket.topic_label }}
                         </span>
 
                         {% if ticket.subject %}

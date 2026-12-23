@@ -206,6 +206,49 @@ class TicketingFlowTests(TestCase):
         self.assertEqual((ticket.student, ticket.ticket_type, ticket.subject),
                          (self.student, TicketType.LESSON, self.subject))
 
+    def test_staff_custom_topic_and_voice_without_text(self):
+        from tempfile import TemporaryDirectory
+
+        self.client.force_login(User.objects.create_user(username="sender", role=UserRole.ADMIN))
+        url = reverse("ticketing:create")
+        data = {"recipient": self.student.pk, "ticket_type": "CUSTOM", "title": "جلسه"}
+        response = self.client.post(url, {**data, "content": "سلام"})
+        self.assertIn("custom_topic", response.context["form"].errors)
+        with TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
+            voice = SimpleUploadedFile("voice.webm", b"voice", content_type="audio/webm")
+            response = self.client.post(url, {**data, "custom_topic": "هماهنگی", "attachment": voice})
+            self.assertEqual(response.status_code, 302)
+            message = TicketMessage.objects.get()
+            self.assertEqual(message.media_kind, "audio")
+            self.assertContains(self.client.get(response.url), "هماهنگی")
+            self.client.force_login(self.other_student_user)
+            self.assertEqual(self.client.get(message.attachment.url).status_code, 404)
+
+    def test_consultant_video_broadcast_downloads(self):
+        from tempfile import TemporaryDirectory
+
+        self.client.force_login(self.consultant_user)
+        url = reverse("ticketing:create")
+        audience = self.client.get(url).context["audience"]
+        with TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
+            response = self.client.post(url, {
+                "recipient": "all", "audience": audience, "title": "فیلم", "ticket_type": "TECHNICAL",
+                "attachment": SimpleUploadedFile("clip.mp4", b"movie", content_type="video/mp4"),
+            })
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(TicketMessage.objects.filter(media_kind="video").count(), 2)
+            for message in TicketMessage.objects.all():
+                self.client.force_login(message.ticket.student.user)
+                download = self.client.get(message.attachment.url)
+                self.assertEqual(b"".join(download.streaming_content), b"movie")
+
+    def test_student_photo_without_text(self):
+        form = TicketCreateForm({"title": "تصویر", "ticket_type": "TECHNICAL"}, {
+            "attachment": SimpleUploadedFile("photo.jpg", b"photo", content_type="image/jpeg"),
+        }, student=self.student)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["content"], "پیوست")
+
     def test_video_limit_and_cleanup_leave_message(self):
         from datetime import timedelta
         from tempfile import TemporaryDirectory
