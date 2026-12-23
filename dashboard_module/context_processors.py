@@ -8,6 +8,7 @@ from auth_module.models import UserRole
 from blog_module.models import Post
 from news_module.models import Article
 from .schedule import event_notification, scheduled_events
+from .models import NotificationRead
 
 
 ROLE_COPY = {
@@ -38,23 +39,32 @@ def fanous_shell(request):
     raw_last_seen = request.session.get("fanous_content_seen_at")
     last_seen = parse_datetime(raw_last_seen) if raw_last_seen else None
     if last_seen is None:
-        last_seen = now - timedelta(days=7)
+        last_seen = request.user.date_joined - timedelta(days=7)
     if timezone.is_naive(last_seen):
         last_seen = timezone.make_aware(last_seen)
 
+    reads = NotificationRead.objects.filter(user=request.user)
+    from django.db.models.functions import Concat, Cast
+    from django.db.models import CharField, Value
+
     posts = list(
         Post.published.filter(published_at__gt=last_seen)
-        .only("title", "slug", "published_at")[:6]
+        .annotate(notification_key=Concat(Value("blog:"), Cast("pk", CharField())))
+        .exclude(notification_key__in=reads.filter(key__startswith="blog:").values("key"))
+        .only("title", "slug", "published_at")
     )
     articles = list(
         Article.objects.published()
         .visible_to(request.user)
         .filter(published_at__gt=last_seen)
-        .only("title", "slug", "published_at")[:6]
+        .annotate(notification_key=Concat(Value("news:"), Cast("pk", CharField())))
+        .exclude(notification_key__in=reads.filter(key__startswith="news:").values("key"))
+        .only("title", "slug", "published_at")
     )
     items = [
         {
             "kind": "blog",
+            "key": item.notification_key,
             "title": item.title,
             "published_at": item.published_at,
             "url": reverse("blog:post_detail", kwargs={"slug": item.slug}),
@@ -63,6 +73,7 @@ def fanous_shell(request):
     ] + [
         {
             "kind": "news",
+            "key": item.notification_key,
             "title": item.title,
             "published_at": item.published_at,
             "url": reverse("news_module:article_detail", kwargs={"slug": item.slug}),
@@ -73,14 +84,29 @@ def fanous_shell(request):
 
     events = scheduled_events(request.user, now)
     seen_events = set(request.session.get("fanous_seen_events", []))
-    event_items = [event_notification(event) for event in events
-                   if parse_datetime(event["starts_at"]) <= now + timedelta(hours=24)]
+    notification_events = scheduled_events(request.user, now, include_ended_since=request.user.date_joined)
+    event_items = [
+        event_notification(event, ended=parse_datetime(event["ends_at"]) <= now)
+        for event in notification_events
+    ]
+    seen_events.update(reads.filter(key__startswith="classroom-").values_list("key", flat=True))
+    seen_events.update(reads.filter(key__startswith="quiz-").values_list("key", flat=True))
+    seen_events = {key.rsplit(":", 1)[0] if key.endswith((":live", ":upcoming")) else key for key in seen_events}
     for item in items:
         item["published_at"] = item["published_at"].isoformat()
         item["unread"] = True
     for item in event_items:
         item["unread"] = item["key"] not in seen_events
-    items = event_items + items
+    items = [item for item in event_items if item["unread"]] + items
+    from ticketing_module.services import unread_messages_for
+
+    for message in unread_messages_for(request.user).select_related("ticket__student").order_by("-pk"):
+        items.append({
+            "kind": "ticket", "key": message.notification_key, "unread": True,
+            "title": message.ticket.title, "description": "پیام تازه در تیکت",
+            "url": reverse("ticketing:detail", args=[message.ticket_id]),
+            "student_id": message.ticket.student_id if message.sender_id == message.ticket.student.user_id else None,
+        })
     has_class_indicator = any(event["kind"] == "classroom" for event in events
                               if timezone.localtime(parse_datetime(event["starts_at"])).date() == timezone.localdate(now))
     feed = {

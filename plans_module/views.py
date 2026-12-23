@@ -12,6 +12,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from auth_module.decorators import role_required
 from auth_module.models import UserRole
@@ -309,6 +310,17 @@ def plan_edit(request, pk):
                 url += f"&student={entry.student_id}"
             return redirect(url)
     return render(request, "plans_module/edit.html", {"form": form, "entry": entry})
+
+
+@role_required(UserRole.CONSULTANT, UserRole.ADMIN)
+@require_GET
+def plan_print(request, pk):
+    student = get_object_or_404(visible_students_for(request.user), pk=pk)
+    response = render(request, "plans_module/print.html", {
+        "student": student, **_board_context(student, _selected_week(request)),
+    })
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @role_required(*ALLOWED_ROLES)

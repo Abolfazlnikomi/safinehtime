@@ -53,3 +53,8 @@ class PrivateCounselingTicketForm(forms.Form):
     attachment = forms.FileField(
         label="پیوست (اختیاری)", required=False, widget=forms.FileInput(attrs={"class": GLASS_FIELD})
     )
+
+    def clean_attachment(self):
+        from ticketing_module.attachments import validate_ticket_attachment
+
+        return validate_ticket_attachment(self.cleaned_data.get("attachment"))

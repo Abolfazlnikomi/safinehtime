@@ -230,8 +230,17 @@ class StudentRecordTests(TestCase):
         self.assertEqual(ReportCard.objects.get().average, Decimal('18.5'))
         self.assertEqual(ReportCard.objects.get().date, date(2026, 10, 20))
         self.assertEqual(SubjectGrade.objects.get().score, 18)
-        response = self.client.get(self.url())
-        self.assertEqual(response.context['overall'], 18)
+        self.assertEqual(self.client.get(self.url()).context['overall'], 18)
+
+    def test_group_grades_accepts_zero_and_displays_average(self):
+        self.client.force_login(self.admin)
+        url = reverse('student_records:group_grades') + f'?field__grade__school__province={self.province.pk}'
+        field = f'score_{self.student.pk}'
+        self.assertContains(self.client.get(url), field)
+        data = {'title': 'Group exam', 'date': '۱۴۰۵/۰۷/۲۸', 'subject': self.subject.title, field: '0'}
+        self.assertRedirects(self.client.post(url, data), url, fetch_redirect_response=False)
+        self.assertEqual(SubjectGrade.objects.get().score, 0)
+        self.assertEqual(self.client.get(self.url()).context['rows'][0]['grade'], 0)
 
     def test_invalid_grade_does_not_save_report(self):
         self.client.force_login(self.admin)

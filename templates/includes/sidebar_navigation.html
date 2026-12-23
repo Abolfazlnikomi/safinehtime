@@ -150,12 +150,16 @@
                     <span class="sidebar-icon text-amber-500 bg-amber-50"><i class="fa-solid fa-inbox"></i></span>
                     <span>تیکت‌های ارجاع‌شده</span>
                 </a>
+<a href="{% url 'ticketing:staff_create' %}" class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600" title="ارسال تیکت جدید">
+                    <span class="sidebar-icon text-emerald-500 bg-emerald-50"><i class="fa-solid fa-paper-plane"></i></span><span>ارسال تیکت به دانش‌آموز</span>
+                </a>
 {% else %}
 <a href="{% url 'ticketing:list' %}"
                    class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if '/tickets/' in request.path %}active{% else %}text-slate-600{% endif %}" title="تیکت‌های من">
                     <span class="sidebar-icon text-slate-500 bg-slate-50"><i class="fa-solid fa-comments"></i></span>
                     <span class="flex-1">تیکت‌های من</span>
                 </a>
+{% if user.role == 'ADMIN' %}<a href="{% url 'ticketing:staff_create' %}" class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600" title="ارسال تیکت جدید"><span class="sidebar-icon text-emerald-500 bg-emerald-50"><i class="fa-solid fa-paper-plane"></i></span><span>ارسال تیکت به دانش‌آموز</span></a>{% endif %}
 {% endif %}
 </section>
 {% endif %}

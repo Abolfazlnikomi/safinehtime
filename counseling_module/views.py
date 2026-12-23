@@ -132,6 +132,9 @@ def remove_assignment(request, student_id):
 
 @role_required(UserRole.CONSULTANT)
 def my_students(request):
+    from django.db.models import Exists, F, OuterRef
+    from ticketing_module.services import unread_messages_for
+
     query = request.GET.get("q", "").strip()
     assignments = assignments_for_consultant(request.user)
     location = location_options(request, Student.objects.filter(pk__in=assignments.values("student_id")))
@@ -147,6 +150,9 @@ def my_students(request):
             | Q(student__field__title__icontains=query)
         )
     assignments = assignments.annotate(
+        has_unread_chat=Exists(unread_messages_for(request.user).filter(
+            ticket__student_id=OuterRef("student_id"), sender_id=F("ticket__student__user_id"),
+        )),
         open_ticket_count=Count(
             "student__tickets",
             filter=Q(student__tickets__is_private_consultation=True)

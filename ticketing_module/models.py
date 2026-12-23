@@ -7,6 +7,7 @@ from users_module.models import Subject
 
 
 class TicketType(models.TextChoices):
+    GENERAL = "GENERAL", "پیام مشاور یا مدیر"
     LESSON = "LESSON", "درسی"
     TECHNICAL = "TECHNICAL", "فنی"
     PSYCHOLOGY = "PSYCHOLOGY", "روانشناسی و مشاوره"
@@ -112,6 +113,7 @@ class Ticket(models.Model):
 
 
 class TicketMessage(models.Model):
+    video_removed = models.BooleanField(default=False)
     ticket = models.ForeignKey(
         Ticket, on_delete=models.CASCADE, related_name="messages"
     )
@@ -152,6 +154,21 @@ class TicketMessage(models.Model):
 
     def __str__(self):
         return f"پیام {self.sender} در تیکت #{self.ticket_id}"
+
+    @property
+    def attachment_kind(self):
+        from .attachments import attachment_kind
+
+        return attachment_kind(self.attachment.name) if self.attachment else None
+
+    @property
+    def video_expired(self):
+        from django.utils import timezone
+        from .attachments import VIDEO_LIFETIME
+
+        return self.video_removed or (
+            self.attachment_kind == "video" and self.created_at <= timezone.now() - VIDEO_LIFETIME
+        )
 
 
 class TicketAuditLog(models.Model):

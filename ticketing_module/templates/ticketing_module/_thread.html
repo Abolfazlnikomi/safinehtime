@@ -1,0 +1,175 @@
+{% load shamsi %}
+            {% for item in ticket_messages %}
+                <article data-message-id="{{ item.pk }}" data-version="{{ item.moderation_status }}:{% if item.video_expired %}expired{% endif %}:{{ ticket.status }}" class="relative rounded-3xl border p-5 transition-all md:p-6
+                    {% if item.sender_id == user.id %}
+                        border-blue-200/90 bg-gradient-to-br from-blue-50/40 to-white shadow-sm mr-0 md:mr-4
+                    {% else %}
+                        border-slate-200/90 bg-white shadow-sm ml-0 md:ml-4
+                    {% endif %}">
+
+                    <!-- اطلاعات نویسنده پیام -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-9 w-9 items-center justify-center rounded-xl font-black text-xs shadow-sm
+                                {% if item.sender_id == user.id %}bg-blue-600 text-white{% else %}bg-slate-100 text-slate-700{% endif %}">
+                                {{ item.sender.get_full_name|slice:":1"|default:item.sender.username|slice:":1" }}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black text-slate-800">
+                                        {{ item.sender.get_full_name|default:item.sender.username }}
+                                    </span>
+                                    <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
+                                        {{ item.sender.get_role_display|default:"کاربر" }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- برچسب وضعیت نظارت و تاریخ -->
+                        <div class="flex items-center gap-2">
+                            {% if item.attachment or item.moderation_status != "APPROVED" %}
+                                {% if item.moderation_status == "PENDING" %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">
+                                        <i class="fa-solid fa-clock-rotate-left"></i> در انتظار تأیید ناظر
+                                    </span>
+                                {% elif item.moderation_status == "REJECTED" %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[10px] font-bold text-red-700 border border-red-200">
+                                        <i class="fa-solid fa-ban"></i> رد محتوا
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                                        <i class="fa-solid fa-check"></i> تأیید شده
+                                    </span>
+                                {% endif %}
+                            {% endif %}
+
+                            <span class="text-[11px] font-medium text-slate-400">
+                                {{ item.created_at|shamsi:"%Y/%m/%d - %H:%M" }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- متن پیام -->
+                    <div class="mt-4 text-xs font-normal leading-7 text-slate-700 md:text-sm md:leading-8 whitespace-pre-line">
+                        {{ item.content }}
+                    </div>
+
+                    <!-- پیوست فایل بازطراحی‌شده و شکیل -->
+                    {% if item.video_expired %}
+                        <p class="mt-3 text-xs text-slate-500">مهلت دانلود ویدیو به پایان رسیده است.</p>
+                    {% elif item.attachment %}
+                        <div class="mt-4 pt-3.5 border-t border-slate-100/90">
+                            {% if item.moderation_status == "APPROVED" or can_moderate or item.sender_id == user.id %}
+
+                                {% if item.attachment_kind == 'video' %}
+                                    <video class="w-full max-w-lg rounded-xl bg-slate-900" controls playsinline preload="metadata" src="{% url 'ticketing:attachment' item.pk %}"></video>
+                                    <a class="mt-2 inline-block text-sm font-bold text-blue-700" href="{% url 'ticketing:attachment' item.pk %}?download=1">دانلود ویدیو</a>
+                                    <p class="mt-2 text-xs text-slate-500">ویدیو یک هفته پس از ارسال حذف می‌شود؛ اگر می‌خواهی نگهش داری، دانلودش کن.</p>
+                                {% elif item.attachment_kind == 'audio' %}
+                                    <audio class="w-full max-w-sm" controls preload="none" src="{% url 'ticketing:attachment' item.pk %}"></audio>
+                                {% else %}
+                                {% with file_ext=item.attachment.name|lower %}
+                                    <!-- اگر پیوست تصویر باشد -->
+                                    {% if '.png' in file_ext or '.jpg' in file_ext or '.jpeg' in file_ext or '.webp' in file_ext %}
+                                        <div class="group relative inline-flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 p-2 transition-all hover:border-blue-300 hover:shadow-md">
+                                            <div class="relative max-h-56 max-w-xs overflow-hidden rounded-xl bg-slate-100">
+                                                <img src="{% url 'ticketing:attachment' item.pk %}" alt="تصویر پیوست" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy">
+
+                                                <!-- لایه اکشن شیشه‌ای در حالت هاور -->
+                                                <div class="absolute inset-0 flex items-center justify-center gap-2 bg-slate-900/40 opacity-0 backdrop-blur-[2px] transition-opacity group-hover:opacity-100">
+                                                    <a href="{% url 'ticketing:attachment' item.pk %}" target="_blank" class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 text-slate-800 shadow hover:bg-white hover:text-blue-600 transition" title="مشاهده اندازه کامل">
+                                                        <i class="fa-solid fa-up-right-and-down-left-from-center text-xs"></i>
+                                                    </a>
+                                                    <a href="{% url 'ticketing:attachment' item.pk %}" download class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 text-slate-800 shadow hover:bg-white hover:text-emerald-600 transition" title="دانلود تصویر">
+                                                        <i class="fa-solid fa-arrow-down-to-bracket text-xs"></i>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <div class="mt-2 flex items-center justify-between px-1 text-[11px] font-bold text-slate-600">
+                                                <span class="truncate max-w-[190px] font-mono dir-ltr" title="{{ item.attachment.name }}">{{ item.attachment.name|cut:"tickets/attachments/"|truncatechars:22 }}</span>
+                                                <span class="text-[10px] text-slate-400 font-sans">تصویر</span>
+                                            </div>
+                                        </div>
+
+                                    <!-- اگر پیوست فایل سند/زیپ/غیره باشد -->
+                                    {% else %}
+                                        <div class="inline-flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-blue-300 hover:bg-blue-50/20 transition-all max-w-sm">
+                                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl
+                                                {% if '.pdf' in file_ext %}bg-red-50 text-red-600 border border-red-100
+                                                {% elif '.zip' in file_ext or '.rar' in file_ext %}bg-amber-50 text-amber-600 border border-amber-100
+                                                {% elif '.doc' in file_ext or '.docx' in file_ext %}bg-blue-50 text-blue-600 border border-blue-100
+                                                {% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %}">
+
+                                                {% if '.pdf' in file_ext %}<i class="fa-solid fa-file-pdf text-xl"></i>
+                                                {% elif '.zip' in file_ext or '.rar' in file_ext %}<i class="fa-solid fa-file-zipper text-xl"></i>
+                                                {% elif '.doc' in file_ext or '.docx' in file_ext %}<i class="fa-solid fa-file-word text-xl"></i>
+                                                {% else %}<i class="fa-solid fa-file-lines text-xl"></i>{% endif %}
+                                            </div>
+
+                                            <div class="min-w-0 flex-1">
+                                                <p class="truncate text-xs font-bold text-slate-800 font-mono dir-ltr" title="{{ item.attachment.name }}">
+                                                    {{ item.attachment.name|cut:"tickets/attachments/"|truncatechars:25 }}
+                                                </p>
+                                                <span class="text-[10px] font-medium text-slate-400">فایل پیوست شده</span>
+                                            </div>
+
+                                            <a href="{% url 'ticketing:attachment' item.pk %}" download class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white transition shadow-xs" title="دانلود فایل">
+                                                <i class="fa-solid fa-download text-xs"></i>
+                                            </a>
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+                                {% endif %}
+
+                            {% else %}
+                                <!-- هشدار پیوست در انتظار بررسی ناظر -->
+                                <div class="inline-flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-800">
+                                    <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-600 shrink-0">
+                                        <i class="fa-solid fa-shield-halved text-xs"></i>
+                                    </div>
+                                    <div>
+                                        <span class="font-bold">فایل پیوست موقتاً قفل است:</span>
+                                        <span class="text-[11px] text-amber-700">پس از بررسی و تأیید ناظر نمایش داده خواهد شد.</span>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    <!-- یادداشت ناظر محتوا -->
+                    {% if item.review_note %}
+                        <div class="mt-3 rounded-2xl bg-amber-50/60 border border-amber-200/60 p-3 text-xs leading-6 text-amber-800">
+                            <span class="font-black flex items-center gap-1.5 mb-1">
+                                <i class="fa-solid fa-shield-halved"></i> یادداشت ناظر محتوا:
+                            </span>
+                            {{ item.review_note }}
+                        </div>
+                    {% endif %}
+
+                    <!-- پنل بررسی و تعیین تکلیف ناظر -->
+                    {% if can_moderate and item.moderation_status == "PENDING" %}
+                        <form method="post" action="{% url 'ticketing:moderate_message' item.pk %}" class="mt-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
+                            {% csrf_token %}
+                            <div class="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-gavel text-blue-600"></i>
+                                مدیریت ناظر: تصمیم‌گیری درباره محتوا/پیوست
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input name="note" class="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-blue-500 focus:outline-none" placeholder="یادداشت ناظر (اختیاری)">
+                                <button name="decision" value="approve" class="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm transition">
+                                    <i class="fa-solid fa-check"></i> تأیید پیام
+                                </button>
+                                <button name="decision" value="reject" class="flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 shadow-sm transition">
+                                    <i class="fa-solid fa-xmark"></i> رد محتوا
+                                </button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </article>
+            {% empty %}
+                <div class="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400">
+                    <i class="fa-regular fa-comments text-4xl mb-3 block text-slate-300"></i>
+                    هنوز پاسخی در این تیکت ثبت نشده است.
+                </div>
+            {% endfor %}

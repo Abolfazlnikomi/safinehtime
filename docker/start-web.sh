@@ -10,6 +10,13 @@ python manage.py migrate --noinput
 echo "Starting web push worker..."
 python manage.py send_web_push --watch &
 
+(
+    while true; do
+        python manage.py purge_ticket_videos || echo "Ticket video cleanup failed."
+        sleep 300
+    done
+) &
+
 echo "Starting Gunicorn..."
 gunicorn safineh.wsgi:application \
     --bind 127.0.0.1:8000 \

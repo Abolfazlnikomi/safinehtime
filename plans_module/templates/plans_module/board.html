@@ -102,6 +102,7 @@
                 <div><small>بازه نمایش</small><b>{{ week_range_title }}</b></div>
             </div>
         </div>
+        {% if not is_student_view %}<a class="button-secondary" href="{% url 'plans_module:print' selected_student.pk %}?week={{ week_start|date:'Y-m-d' }}"><i class="fa-solid fa-print"></i> خروجی رنگی / ذخیره PDF</a>{% endif %}
         <div class="schedule-scroll">
             <div class="schedule-grid">
                 <div class="schedule-header schedule-label-cell">روز / ساعت</div>

@@ -1,5 +1,11 @@
+from datetime import timedelta
+from tempfile import TemporaryDirectory
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from auth_module.models import Consultant, ProvinceTrustee, Student, User, UserRole
 from users_module.models import Access, FieldOfStudy, Grade, Province, School, Subject
@@ -13,7 +19,7 @@ from .models import (
     TicketStatus,
     TicketType,
 )
-from .forms import ReferralForm, TicketCreateForm
+from .forms import ReferralForm, TicketCreateForm, TicketMessageForm
 from .services import can_access_ticket, consultant_can_access, visible_tickets_for
 
 
@@ -116,6 +122,63 @@ class TicketingFlowTests(TestCase):
             ticket=ticket, sender=self.student_user, content="متن پرسش"
         )
         return ticket, message
+
+    def test_consultant_broadcast_creates_isolated_threads_and_unread_notices(self):
+        self.client.force_login(self.consultant_user)
+        response = self.client.post(reverse("ticketing:staff_create"), {
+            "title": "New schedule", "content": "Check next week", "broadcast": "on",
+        })
+        self.assertRedirects(response, reverse("ticketing:list"), fetch_redirect_response=False)
+        self.assertEqual(Ticket.objects.count(), 2)
+        own = Ticket.objects.get(student=self.student)
+        other = Ticket.objects.get(student=self.other_student)
+        self.assertEqual(visible_tickets_for(self.consultant_user).count(), 2)
+        self.client.force_login(self.student_user)
+        feed_url = reverse("notifications_feed")
+        self.assertEqual(self.client.get(feed_url).json()["unread_count"], 1)
+        self.assertEqual(self.client.get(reverse("ticketing:thread", args=[other.pk])).status_code, 403)
+        self.assertContains(self.client.get(reverse("ticketing:thread", args=[own.pk])), "Check next week")
+        self.client.logout()
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.get(feed_url).json()["unread_count"], 0)
+        self.assertEqual(self.client.post(reverse("ticketing:staff_create"), {"broadcast": "on"}).status_code, 403)
+
+    def test_admin_starts_single_ticket(self):
+        admin = User.objects.create_user(username="sender-admin", role=UserRole.ADMIN)
+        self.client.force_login(admin)
+        response = self.client.post(reverse("ticketing:staff_create"), {
+            "title": "Reminder", "content": "Check your plan", "student": self.other_student.pk,
+        })
+        ticket = Ticket.objects.get(student=self.other_student)
+        self.assertRedirects(response, reverse("ticketing:detail", args=[ticket.pk]), fetch_redirect_response=False)
+        self.assertEqual(ticket.current_assignee_user, admin)
+
+    def test_video_limit_and_expiry(self):
+        from .attachments import ATTACHMENT_LIMIT
+
+        ticket, item = self.create_ticket()
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            oversized = SimpleUploadedFile("clip.mp4", b"test", content_type="video/mp4")
+            oversized.size = ATTACHMENT_LIMIT + 1
+            self.assertFalse(TicketMessageForm({}, {"attachment": oversized}).is_valid())
+            item.attachment.save("clip.mp4", SimpleUploadedFile("clip.mp4", b"video content"))
+            self.client.force_login(self.student_user)
+            download = reverse("ticketing:attachment", args=[item.pk]) + "?download=1"
+            response = self.client.get(download)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("attachment", response["Content-Disposition"])
+            response.close()
+            partial = self.client.get(download, headers={"Range": "bytes=0-4"})
+            self.assertEqual(partial.status_code, 206)
+            self.assertEqual(b"".join(partial.streaming_content), b"video")
+            partial.close()
+            TicketMessage.objects.filter(pk=item.pk).update(created_at=timezone.now() - timedelta(days=7))
+            self.assertEqual(self.client.get(download).status_code, 404)
+            call_command("purge_ticket_videos", verbosity=0)
+            self.assertFalse(item.attachment.storage.exists(item.attachment.name))
+            item.refresh_from_db()
+            self.assertTrue(item.video_removed)
+            self.assertEqual(item.ticket, ticket)
 
     def test_student_creates_ticket_in_moderator_queue(self):
         self.client.force_login(self.student_user)

@@ -1,0 +1,30 @@
+{% extends 'student_records/layout.html' %}
+{% load static %}
+{% block page_title %}ثبت گروهی نمرات{% endblock %}
+{% block content %}
+<div class="record-shell space-y-4">
+  <a class="record-button record-button-small" href="{% url 'student_records:list' %}">بازگشت به پرونده‌ها</a>
+  <section class="record-panel rounded-2xl bg-white p-5">
+    <h1 class="mb-4 text-xl font-black">ثبت گروهی نمرات</h1>
+    <form method="get" class="flex flex-wrap items-end gap-3">
+      {% for field in filters %}<div>{{ field.label_tag }} {{ field }}{{ field.errors }}</div>{% endfor %}
+      <button class="record-button" type="submit">نمایش دانش‌آموزان</button>
+    </form>
+  </section>
+  {% if scores %}
+  <form method="post" class="record-panel space-y-4 rounded-2xl bg-white p-5">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="flex flex-wrap gap-4">{% for field in metadata %}<div>{{ field.label_tag }} {{ field }}{{ field.errors }}</div>{% endfor %}</div>
+    <p>نمره‌ها از ۲۰ هستند؛ ردیف‌های خالی ثبت نمی‌شوند.</p>
+    <table class="w-full text-right"><thead><tr><th>دانش‌آموز</th><th>نمره از ۲۰</th></tr></thead>
+      <tbody>{% for score in scores %}<tr class="border-t"><td class="py-2">{{ score.label_tag }}</td><td>{{ score }}{{ score.errors }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <button class="record-button" type="submit">ثبت نمرات این صفحه</button>
+  </form>
+  {% else %}<p>برای نمایش دانش‌آموزان، حداقل یک فیلتر انتخاب کنید.</p>{% endif %}
+  {% if page.has_previous %}<a href="?{{ pagination_query }}&amp;page={{ page.previous_page_number }}">صفحه قبل</a>{% endif %}
+  {% if page.has_next %}<a href="?{{ pagination_query }}&amp;page={{ page.next_page_number }}">صفحه بعد</a>{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'jalalidatepicker/jalalidatepicker.js' %}"></script><script src="{% static 'student_records/calendar.js' %}"></script>{% endblock %}

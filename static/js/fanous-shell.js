@@ -53,6 +53,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (count) badge.textContent = new Intl.NumberFormat('fa-IR').format(count);
     else badge?.remove();
     const summary = document.querySelector('[data-notification-summary]');
+    const students = new Set(feed.notifications.filter(item => item.unread && item.student_id).map(item => String(item.student_id)));
+    document.querySelectorAll('[data-student-ticket]').forEach(link => {
+      const unread = students.has(link.dataset.studentTicket);
+      link.classList.toggle('is-unread', unread);
+      link.title = unread ? 'پیام خوانده‌نشده از دانش‌آموز' : 'گفت‌وگوها';
+    });
     if (summary) summary.textContent = `${new Intl.NumberFormat('fa-IR').format(count)} تازه`;
   };
   const renderNotifications = () => {
@@ -62,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     feed.notifications.forEach(item => {
       const link = element('a', 'fanous-notification-item');
       link.href = item.url;
+      link.dataset.notificationKey = item.key;
       const symbol = element('span', `notification-symbol ${item.kind}`);
       const icons = {blog: 'fa-pen-nib', news: 'fa-newspaper', classroom: 'fa-chalkboard-user', quiz: 'fa-clipboard-question'};
       symbol.append(element('i', `fa-solid ${icons[item.kind] || 'fa-bell'}`));
@@ -75,19 +82,18 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBadge();
   };
   const csrfToken = () => document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || button?.dataset.csrf || '';
-  const markRead = async () => {
-    if (marking || !feed.notifications.some(item => item.unread)) return;
+  const markRead = async key => {
+    if (marking || !feed.notifications.some(item => item.key === key && item.unread)) return;
     marking = true;
-    const displayed = [...feed.notifications];
     try {
       const response = await fetch(button.dataset.readUrl, {
         method: 'POST',
         headers: {'X-CSRFToken': csrfToken(), 'Content-Type': 'application/json'},
-        body: JSON.stringify({event_keys: displayed.filter(item => item.key).map(item => item.key), seen_at: feed.now}),
-        credentials: 'same-origin'
+        body: JSON.stringify({event_keys: [key]}),
+        credentials: 'same-origin', keepalive: true
       });
       if (!response.ok || !(await response.json()).ok) throw new Error('mark-read failed');
-      displayed.forEach(item => { item.unread = false; });
+      feed.notifications.forEach(item => { if (item.key === key) item.unread = false; });
       updateBadge();
     } catch (_) {
       button.setAttribute('title', 'ثبت خواندن اعلان‌ها انجام نشد؛ دوباره تلاش کنید.');
@@ -96,7 +102,10 @@ document.addEventListener('DOMContentLoaded', () => {
   button.addEventListener('click', event => {
     event.stopPropagation();
     setOpen(panel.classList.contains('hidden'));
-    if (!panel.classList.contains('hidden')) markRead();
+  });
+  panel.addEventListener('click', event => {
+    const link = event.target.closest('[data-notification-key]');
+    if (link) markRead(link.dataset.notificationKey);
   });
   document.addEventListener('click', event => {
     if (!panel.contains(event.target) && !button.contains(event.target)) setOpen(false);
@@ -182,22 +191,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const tick = () => {
     const currentTime = now();
-    let changed = false;
     feed.events.forEach(event => {
       const start = Date.parse(event.starts_at);
       const end = Date.parse(event.ends_at);
       const live = currentTime >= start && currentTime < end;
-      if (live) toast(event);
-      if (currentTime >= end) {
-        const previousCount = feed.notifications.length;
-        feed.notifications = feed.notifications.filter(item => !item.key?.startsWith(`${event.id}:`));
-        changed = changed || previousCount !== feed.notifications.length;
-      } else if (live && !event.live) {
-        event.live = true;
-        feed.notifications = feed.notifications.filter(item => !item.key?.startsWith(`${event.id}:`));
-        feed.notifications.unshift({key: eventKey(event, true), kind: event.kind, title: `${eventLabel(event)} شروع شد: ${event.title}`, description: 'اکنون می‌توانی وارد شوی', url: event.url, unread: true});
-        changed = true;
-      }
+      if (live && feed.notifications.some(item => item.unread && item.key === `${event.id}:${event.starts_at}`)) toast(event);
       const card = document.querySelector(`[data-event-id="${event.id}"]`);
       if (!card) return;
       const ended = currentTime >= end;
@@ -217,10 +215,9 @@ document.addEventListener('DOMContentLoaded', () => {
       link.setAttribute('aria-disabled', String(!live));
       link.tabIndex = live ? 0 : -1;
     });
-    if (changed) renderNotifications();
   };
   const refresh = async () => {
-    if (refreshing || document.hidden) return;
+    if (refreshing || marking || document.hidden) return;
     refreshing = true;
     try {
       const response = await fetch(button.dataset.feedUrl, {credentials: 'same-origin', cache: 'no-store'});

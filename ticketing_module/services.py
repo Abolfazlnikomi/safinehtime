@@ -1,4 +1,5 @@
-from django.db.models import Q
+from django.db.models import CharField, Q, Value
+from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
 from auth_module.models import Consultant, ProvinceTrustee, UserRole
@@ -7,6 +8,7 @@ from .models import (
     ModerationStatus,
     Ticket,
     TicketAuditLog,
+    TicketMessage,
     TicketQueue,
     TicketStatus,
     TicketType,
@@ -79,7 +81,7 @@ def can_access_ticket(user, ticket):
             return (
                 ticket.current_queue == TicketQueue.CONSULTANT
                 and ticket.current_assignee_user_id == user.id
-                and consultant_matches_ticket_gender(user, ticket.student)
+                and (ticket.ticket_type == TicketType.GENERAL or consultant_matches_ticket_gender(user, ticket.student))
             )
         return False
     if user.role == UserRole.STUDENT:
@@ -141,6 +143,33 @@ def visible_messages_for(ticket, user):
         return messages
     return messages.filter(
         Q(sender=user) | Q(moderation_status=ModerationStatus.APPROVED, is_internal=False)
+    )
+
+
+def incoming_messages_for(user):
+    return TicketMessage.objects.filter(
+        ticket__in=visible_tickets_for(user).order_by(),
+        moderation_status=ModerationStatus.APPROVED, is_internal=False,
+    ).exclude(sender=user)
+
+
+def unread_messages_for(user):
+    from dashboard_module.models import NotificationRead
+
+    return incoming_messages_for(user).annotate(
+        notification_key=Concat(Value("ticket:"), Cast("pk", CharField())),
+    ).exclude(notification_key__in=NotificationRead.objects.filter(user=user, key__startswith="ticket:").values("key"))
+
+
+def mark_ticket_message_ids_read(user, ticket, ids):
+    from dashboard_module.models import NotificationRead
+
+    incoming_ids = ticket.messages.filter(
+        pk__in=ids, moderation_status=ModerationStatus.APPROVED, is_internal=False,
+    ).exclude(sender=user).order_by().values_list("pk", flat=True)
+    NotificationRead.objects.bulk_create(
+        [NotificationRead(user=user, key=f"ticket:{pk}") for pk in incoming_ids],
+        ignore_conflicts=True,
     )
 
 

@@ -193,10 +193,19 @@ def mark_content_notifications_read(request):
             seen_at = None
         if seen_at is None or timezone.is_naive(seen_at):
             return JsonResponse({"ok": False}, status=400)
-    seen = request.session.get("fanous_seen_events", [])
-    request.session["fanous_seen_events"] = list(dict.fromkeys(seen + keys))[-200:]
-    request.session["fanous_content_seen_at"] = min(seen_at or timezone.now(), timezone.now()).isoformat()
-    request.session.modified = True
+    from .context_processors import fanous_shell
+    from .models import NotificationRead
+
+    available = {
+        item["key"] for item in fanous_shell(request)["fanous_notifications"]
+        if item["unread"] and (seen_at is None or (
+            item["kind"] not in {"blog", "news"} or parse_datetime(item["published_at"]) <= seen_at
+        ))
+    }
+    selected = available.intersection(keys) if "event_keys" in payload else available
+    NotificationRead.objects.bulk_create(
+        [NotificationRead(user=request.user, key=key) for key in selected], ignore_conflicts=True,
+    )
     return JsonResponse({"ok": True})
 
 

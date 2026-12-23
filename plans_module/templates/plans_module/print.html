@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>برنامه هفتگی {{ student.user.get_full_name|default:student.user.username }}</title>
+<style>
+body{font:15px Tahoma,sans-serif;color:#172554;margin:2rem auto;padding:0 1rem;max-width:65rem}
+table{border-collapse:collapse;width:100%} th,td{border:1px solid #94a3b8;padding:.65rem;text-align:right}
+th{background:#172554;color:white} tr{break-inside:avoid} .blue{background:#dbeafe}.violet{background:#ede9fe}.emerald{background:#d1fae5}.amber{background:#fef3c7}.rose{background:#ffe4e6}.cyan{background:#cffafe}
+@media print{button{display:none}body{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<h1>برنامه هفتگی {{ student.user.get_full_name|default:student.user.username }}</h1>
+<p>{{ week_range_title }} · {{ total_hours }} ساعت برنامه‌ریزی‌شده</p>
+<button type="button" onclick="window.print()">چاپ / ذخیره PDF</button>
+<table>
+<thead><tr><th>روز و تاریخ</th><th>ساعت</th><th>فعالیت</th><th>یادداشت</th><th>وضعیت</th></tr></thead>
+<tbody>
+{% for day in board_days %}
+{% for entry in day.entries %}
+<tr class="{{ entry.color }}"><td>{{ day.label }} · {{ day.jalali_full }}</td><td dir="ltr">{{ entry.start_hour|stringformat:"02d" }}:00 – {{ entry.end_hour|stringformat:"02d" }}:00</td><td>{{ entry.display_title }}</td><td>{{ entry.notes|default:"—" }}</td><td>{% if entry.is_completed_this_week %}انجام‌شده{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td>{{ day.label }} · {{ day.jalali_full }}</td><td colspan="4">بدون برنامه</td></tr>{% endfor %}
+{% endfor %}
+</tbody></table>
+</html>

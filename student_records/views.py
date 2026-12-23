@@ -1,6 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -14,7 +15,8 @@ from django.urls import reverse
 from quiz_module.models import QuizAttempt
 from users_module.models import Province, Subject
 from .forms import GradeFormSet, NoteForm, ReportForm, SubjectForm
-from .models import ReportCard
+from .fields import ShamsiDateField
+from .models import ReportCard, SubjectGrade
 from .permissions import can_access, students_for
 from .conversations import conversation_context
 
@@ -63,6 +65,70 @@ def student_list(request):
     params = request.GET.copy()
     params.pop('page', None)
     return render(request, 'student_records/list.html', {'page': page, 'filters': filters, 'cities': scoped.exclude(field__grade__school__city='').values_list('field__grade__school__city', flat=True).distinct().order_by('field__grade__school__city'), 'pagination_query': params.urlencode()})
+
+
+@login_required
+def group_grades(request):
+    require_access(request.user)
+    scoped = students_for(request.user).filter(user__role='STUDENT', user__is_active=True)
+    path_labels = {
+        'field__grade__school__province': 'استان',
+        'field__grade__school': 'مدرسه',
+        'field__grade': 'کلاس / پایه',
+        'consultant_assignment__consultant': 'مشاور',
+    }
+    from auth_module.models import User
+    from users_module.models import Grade, School
+
+    models = (Province, School, Grade, User)
+    filters = forms.Form(request.GET or None)
+    for (path, label), model in zip(path_labels.items(), models):
+        filters.fields[path] = forms.ModelChoiceField(
+            label=label, required=False, queryset=model.objects.filter(pk__in=scoped.order_by().values(path)),
+        )
+    students = scoped.none()
+    if filters.is_valid() and any(filters.cleaned_data.values()):
+        students = scoped.filter(**{path: value for path, value in filters.cleaned_data.items() if value})
+    page = Paginator(students.order_by('user__last_name', 'user__first_name', 'pk'), 100).get_page(request.GET.get('page'))
+    form = forms.Form(request.POST if request.method == 'POST' else None)
+    form.fields['title'] = forms.CharField(label='عنوان آزمون یا نوبت', max_length=150)
+    form.fields['date'] = ShamsiDateField(label='تاریخ (شمسی)')
+    form.fields['subject'] = forms.CharField(label='نام درس', max_length=150, widget=forms.Select(choices=[
+        (title, title) for title in Subject.objects.filter(field__in=students.order_by().values('field'), is_active=True)
+        .order_by('title').values_list('title', flat=True).distinct()
+    ]))
+    for student in page:
+        form.fields[f'score_{student.pk}'] = forms.DecimalField(
+            label=student.user.get_full_name() or student.user.username,
+            required=False, min_value=0, max_value=20, max_digits=4, decimal_places=2,
+        )
+    if request.method == 'POST' and form.is_valid():
+        selected = [(student, form.cleaned_data[f'score_{student.pk}']) for student in page
+                    if form.cleaned_data[f'score_{student.pk}'] is not None]
+        subjects = {subject.field_id: subject for subject in Subject.objects.filter(
+            field_id__in={student.field_id for student, _score in selected},
+            title=form.cleaned_data['subject'], is_active=True,
+        ).order_by('-pk')}
+        if not selected:
+            form.add_error(None, 'حداقل یک نمره وارد کنید.')
+        for student, _score in selected:
+            if student.field_id not in subjects:
+                form.add_error(f'score_{student.pk}', 'درس انتخاب‌شده برای رشته این دانش‌آموز تعریف نشده است.')
+        if not form.errors:
+            with transaction.atomic():
+                for student, score in selected:
+                    report = ReportCard.objects.create(student=student, title=form.cleaned_data['title'],
+                                                       date=form.cleaned_data['date'], created_by=request.user)
+                    SubjectGrade.objects.create(report=report, subject=subjects[student.field_id], score=score)
+            messages.success(request, f'نمرهٔ {len(selected)} دانش‌آموز ثبت شد.')
+            return redirect(request.get_full_path())
+    params = request.GET.copy()
+    params.pop('page', None)
+    return render(request, 'student_records/group_grades.html', {
+        'filters': filters, 'metadata': [form[name] for name in ('title', 'date', 'subject')],
+        'scores': [form[f'score_{student.pk}'] for student in page], 'form': form, 'page': page,
+        'pagination_query': params.urlencode(),
+    })
 
 
 @login_required

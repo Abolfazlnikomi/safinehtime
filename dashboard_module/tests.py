@@ -325,7 +325,7 @@ class ScheduledDashboardTests(TestCase):
         self.assertNotContains(response, 'class="schedule-end-date"')
         self.assertNotContains(response, "به وقت تهران")
 
-    def test_read_upcoming_notifications_become_unread_again_at_start(self):
+    def test_read_upcoming_notifications_stay_read_at_start(self):
         initial = self.feed()
         response = self.client.post(reverse("notifications_read"), {
             "event_keys": [item["key"] for item in initial["notifications"]],
@@ -335,9 +335,16 @@ class ScheduledDashboardTests(TestCase):
         self.assertEqual(self.feed()["unread_count"], 0)
         with patch("django.utils.timezone.now", return_value=self.now + timedelta(minutes=11)):
             started = self.feed()
-        self.assertEqual(started["unread_count"], 2)
+        self.assertEqual(started["unread_count"], 0)
         self.assertTrue(all(event["live"] for event in started["events"]))
-        self.assertTrue(all("شروع شد" in item["title"] for item in started["notifications"]))
+        self.assertEqual(started["notifications"], [])
+
+    def test_unopened_event_notification_survives_event_end(self):
+        self.assertEqual(self.feed()["unread_count"], 2)
+        with patch("django.utils.timezone.now", return_value=self.now + timedelta(days=8)):
+            ended = self.feed()
+        self.assertEqual(ended["events"], [])
+        self.assertEqual(ended["unread_count"], 2)
 
     def test_ended_inactive_unapproved_and_paused_events_are_excluded(self):
         self.online_class.is_active = False

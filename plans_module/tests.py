@@ -76,6 +76,7 @@ class PlansModuleTests(TestCase):
         response = self.client.post(reverse("plans_module:board"), self.plan_payload())
         self.assertEqual(response.status_code, 302)
         self.assertIn(f"week={current_week_start().isoformat()}", response.url)
+
         entry = PlanEntry.objects.get()
         self.assertEqual(entry.student, self.student)
         self.assertEqual(entry.subject, self.math)
@@ -87,6 +88,13 @@ class PlansModuleTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PlanEntry.objects.count(), 1)
+
+    def test_consultant_print_export_uses_student_scope(self):
+        self.client.force_login(self.consultant_user)
+        allowed = reverse("plans_module:print", args=[self.student.pk])
+        denied = reverse("plans_module:print", args=[self.other_student.pk])
+        self.assertContains(self.client.get(allowed), "ذخیره PDF")
+        self.assertEqual(self.client.get(denied).status_code, 404)
 
     def test_overlapping_entries_are_rejected(self):
         PlanEntry.objects.create(

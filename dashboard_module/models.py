@@ -49,3 +49,11 @@ class PushSubscription(models.Model):
     session_key = models.CharField(max_length=40, db_index=True)
     last_checked = models.DateTimeField()
     seen_events = models.JSONField(default=list)
+
+
+class NotificationRead(models.Model):
+    user = models.ForeignKey("auth_module.User", on_delete=models.CASCADE)
+    key = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("user", "key"), name="unique_notification_read")]

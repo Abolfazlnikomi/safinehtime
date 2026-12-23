@@ -1,11 +1,13 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from auth_module.models import Consultant, UserRole
+from auth_module.models import Consultant, Student, UserRole
 from users_module.models import Subject
 from users_module.curriculum_access import subjects_for_user
 
+from .attachments import validate_ticket_attachment
 from .models import Ticket, TicketMessage, TicketQueue, TicketStatus, TicketType
 
 
@@ -37,6 +39,7 @@ class TicketCreateForm(forms.ModelForm):
     def __init__(self, *args, student=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.student = student
+        self.fields["ticket_type"].choices = [choice for choice in TicketType.choices if choice[0] != TicketType.GENERAL]
         ticket_type = (
             self.data.get(self.add_prefix("ticket_type"))
             if self.is_bound
@@ -57,8 +60,14 @@ class TicketCreateForm(forms.ModelForm):
             cleaned["subject"] = None
         return cleaned
 
+    def clean_attachment(self):
+        return validate_ticket_attachment(self.cleaned_data.get("attachment"))
+
 
 class TicketMessageForm(forms.ModelForm):
+    content = forms.CharField(
+        label="متن پیام", required=False, widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 3}),
+    )
     class Meta:
         model = TicketMessage
         fields = ["content", "attachment"]
@@ -67,6 +76,35 @@ class TicketMessageForm(forms.ModelForm):
             "content": forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 5}),
             "attachment": forms.FileInput(attrs={"class": INPUT_CLASS}),
         }
+
+    def clean_attachment(self):
+        return validate_ticket_attachment(self.cleaned_data.get("attachment"))
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and not (cleaned.get("content") or cleaned.get("attachment")):
+            raise ValidationError("متن، ویس یا فایل پیوست را وارد کنید.")
+        return cleaned
+
+
+class StaffTicketCreateForm(forms.Form):
+    title = forms.CharField(label="عنوان", max_length=255, widget=forms.TextInput(attrs={"class": INPUT_CLASS}))
+    content = forms.CharField(label="پیام", widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 5}))
+    student = forms.ModelChoiceField(
+        label="دانش‌آموز", queryset=Student.objects.none(),
+        required=False, widget=forms.Select(attrs={"class": INPUT_CLASS}),
+    )
+    broadcast = forms.BooleanField(label="ارسال برای همه دانش‌آموزان", required=False)
+
+    def __init__(self, *args, students=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["student"].queryset = students if students is not None else self.fields["student"].queryset
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and bool(cleaned.get("broadcast")) == bool(cleaned.get("student")):
+            raise ValidationError("یک دانش‌آموز را انتخاب کنید یا گزینه ارسال همگانی را فعال کنید.")
+        return cleaned
 
 
 class ModerationForm(forms.Form):

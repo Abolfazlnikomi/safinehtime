@@ -304,6 +304,11 @@
             touch-action: manipulation;
         }
 
+        @media (max-width: 639px) {
+            .fanous-topbar.mobile-hidden { transform: translateY(-110%); opacity: 0; pointer-events: none; }
+            .fanous-topbar { transition: transform .25s ease, opacity .25s ease; }
+        }
+
         @media (max-width: 1023px) {
             .app-sidebar {
                 transform: translateX(100%);
@@ -775,6 +780,19 @@
 {{ fanous_event_feed|json_script:"fanous-event-feed" }}
 <div id="fanous-event-toasts" aria-live="polite" aria-atomic="false"></div>
 <script src="{% static 'js/fanous-shell.js' %}"></script>
+<script>
+(function () {
+  const header = document.querySelector('.fanous-topbar');
+  if (!header || !window.matchMedia('(max-width: 639px)').matches) return;
+  let last = window.scrollY;
+  window.addEventListener('scroll', function () {
+    const current = window.scrollY;
+    if (current > last && current > 72) header.classList.add('mobile-hidden');
+    else if (current < last) header.classList.remove('mobile-hidden');
+    last = current;
+  }, {passive: true});
+})();
+</script>
 
 {% if user.is_authenticated %}
 {% load curriculum %}{% curriculum_selection_data as curriculum_selection %}

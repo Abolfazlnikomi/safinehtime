@@ -2,11 +2,14 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_safe
 
 from auth_module.decorators import role_required
-from auth_module.models import UserRole
+from auth_module.models import Student, UserRole
 
 from .forms import (
     ModerationForm,
@@ -14,6 +17,7 @@ from .forms import (
     TicketCreateForm,
     TicketEditForm,
     TicketMessageForm,
+    StaffTicketCreateForm,
 )
 from .models import (
     ModerationStatus,
@@ -27,6 +31,7 @@ from .models import (
 from .services import (
     STAFF_ROLES,
     can_access_ticket,
+    mark_ticket_message_ids_read,
     route_after_initial_approval,
     student_profile_for,
     visible_tickets_for,
@@ -40,6 +45,42 @@ ALL_ROLES = (
     UserRole.CONTENT_MODERATOR,
     UserRole.ADMIN,
 )
+
+
+@role_required(UserRole.CONSULTANT, UserRole.ADMIN)
+def staff_ticket_create(request):
+    students = Student.objects.filter(user__is_active=True, user__role=UserRole.STUDENT).select_related("user").order_by("user__last_name", "user__first_name", "pk")
+    form = StaffTicketCreateForm(request.POST if request.method == "POST" else None, students=students)
+    if request.method == "POST" and form.is_valid():
+        targets = students if form.cleaned_data["broadcast"] else students.filter(pk=form.cleaned_data["student"].pk)
+        created = []
+        with transaction.atomic():
+            for student in targets.iterator():
+                ticket = Ticket.objects.create(
+                    title=form.cleaned_data["title"],
+                    ticket_type=TicketType.GENERAL,
+                    student=student,
+                    is_private_consultation=True,
+                    current_queue=TicketQueue.CONSULTANT if request.user.role == UserRole.CONSULTANT else TicketQueue.ADMIN,
+                    current_assignee_user=request.user,
+                    status=TicketStatus.OPEN,
+                )
+                TicketMessage.objects.create(
+                    ticket=ticket, sender=request.user,
+                    content=form.cleaned_data["content"],
+                    moderation_status=ModerationStatus.APPROVED, is_approved_by_moderator=True,
+                )
+                TicketAuditLog.objects.create(
+                    ticket=ticket, actor=request.user, action=TicketAuditLog.Action.CREATED,
+                    description="ارسال تیکت توسط مشاور/مدیر", metadata={"broadcast": bool(form.cleaned_data["broadcast"])},
+                )
+                created.append(ticket.pk)
+        if not created:
+            form.add_error(None, "دانش‌آموز فعالی برای دریافت تیکت وجود ندارد.")
+            return render(request, "ticketing_module/staff_ticket_form.html", {"form": form})
+        messages.success(request, f"تیکت برای {len(created)} دانش‌آموز ارسال شد.")
+        return redirect("ticketing:detail", pk=created[0]) if len(created) == 1 else redirect("ticketing:list")
+    return render(request, "ticketing_module/staff_ticket_form.html", {"form": form})
 
 
 def _has_attachment(file_value):
@@ -82,6 +123,9 @@ def ticket_list(request):
 
     status = request.GET.get("status")
     ticket_type = request.GET.get("type")
+    student_id = request.GET.get("student", "")
+    if student_id.isdecimal() and len(student_id) <= 18:
+        tickets = tickets.filter(student_id=int(student_id))
 
     if status in TicketStatus.values:
         tickets = tickets.filter(status=status)
@@ -97,6 +141,7 @@ def ticket_list(request):
             "status_choices": TicketStatus.choices,
             "selected_status": status,
             "selected_type": ticket_type,
+            "selected_student": student_id,
         },
     )
 
@@ -209,6 +254,55 @@ def _visible_messages(ticket, user):
     return visible_messages_for(ticket, user)
 
 
+def _thread_context(request, ticket):
+    ticket_messages = list(_visible_messages(ticket, request.user).order_by("created_at", "pk"))
+    mark_ticket_message_ids_read(request.user, ticket, [item.pk for item in ticket_messages])
+    return {
+        "ticket": ticket, "ticket_messages": ticket_messages,
+        "can_moderate": request.user.is_superuser or request.user.role in {UserRole.ADMIN, UserRole.CONTENT_MODERATOR},
+    }
+
+
+@role_required(*ALL_ROLES)
+@never_cache
+@require_GET
+def ticket_thread(request, pk):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if not can_access_ticket(request.user, ticket):
+        raise PermissionDenied
+    return render(request, "ticketing_module/_thread.html", _thread_context(request, ticket))
+
+
+@role_required(*ALL_ROLES)
+@never_cache
+@require_safe
+def ticket_attachment(request, message_id):
+    from pathlib import Path
+    from .attachments import attachment_response
+
+    item = get_object_or_404(TicketMessage.objects.select_related("ticket"), pk=message_id)
+    can_moderate = request.user.is_superuser or request.user.role in {UserRole.CONTENT_MODERATOR, UserRole.ADMIN}
+    if not can_access_ticket(request.user, item.ticket) or not (
+        can_moderate or item.sender_id == request.user.pk or (
+            item.moderation_status == ModerationStatus.APPROVED and not item.is_internal
+        )
+    ):
+        raise PermissionDenied
+    if not item.attachment or item.video_expired:
+        raise Http404
+    try:
+        stream = item.attachment.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    filename = Path(item.attachment.name).name
+    download = request.GET.get("download") == "1" or item.attachment_kind == "file"
+    content_type = {".weba": "audio/webm", ".m4a": "audio/mp4"}.get(Path(filename).suffix.lower())
+    response = attachment_response(request, stream, filename=filename, download=download, content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return response
+
+
 @role_required(*ALL_ROLES)
 def ticket_detail(request, pk):
     ticket = get_object_or_404(
@@ -228,7 +322,7 @@ def ticket_detail(request, pk):
 
     if request.user.role in STAFF_ROLES or request.user.is_superuser:
         previous_tickets = (
-            Ticket.objects.filter(
+            visible_tickets_for(request.user).filter(
                 student=ticket.student,
                 subject=ticket.subject,
             )
@@ -275,7 +369,7 @@ def ticket_detail(request, pk):
         "ticketing_module/ticket_detail.html",
         {
             "ticket": ticket,
-            "ticket_messages": _visible_messages(ticket, request.user),
+            **_thread_context(request, ticket),
             "message_form": TicketMessageForm(),
             "referral_form": ReferralForm(
                 actor=request.user,
@@ -299,11 +393,14 @@ def add_message(request, pk):
         raise PermissionDenied
 
     ticket = get_object_or_404(Ticket, pk=pk)
+    is_chat = request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
     if ticket.status == TicketStatus.CLOSED:
+        if is_chat:
+            return JsonResponse({"errors": ["ارسال پیام در تیکت بسته ممکن نیست."]}, status=400)
         messages.error(
             request,
             "برای تیکت بسته‌شده نمی‌توان پیام فرستاد.",
@@ -366,9 +463,16 @@ def add_message(request, pk):
                 },
             )
 
+        if is_chat:
+            return JsonResponse({"ok": True}, status=201)
         messages.success(request, success_message)
 
     else:
+        errors = [str(error) for values in form.errors.values() for error in values]
+        if is_chat:
+            return JsonResponse({"errors": errors}, status=400)
+        for error in errors:
+            messages.error(request, error)
         messages.error(request, "متن پیام یا فایل ارسالی معتبر نیست.")
 
     return redirect("ticketing:detail", pk=pk)
