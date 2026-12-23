@@ -1,0 +1,13 @@
+<div class="ticket-types">
+    {% for choice in form.ticket_type %}
+    <label class="ticket-type">
+        {{ choice.tag }}
+        <span class="ticket-type-body">
+            {% if choice.data.value == 'LESSON' %}<i class="fa-solid fa-book-open" aria-hidden="true"></i><strong>درسی و آموزشی</strong><small>سؤال‌ها و اشکالات درسی</small>
+            {% elif choice.data.value == 'TECHNICAL' %}<i class="fa-solid fa-headset" aria-hidden="true"></i><strong>پشتیبانی فنی</strong><small>مشکلات کار با سامانه</small>
+            {% else %}<i class="fa-solid fa-brain ticket-psychology-icon" aria-hidden="true"></i><strong>روانشناسی و مشاوره</strong><small>راهنمایی و همراهی مشاور</small>{% endif %}
+        </span>
+    </label>
+    {% endfor %}
+</div>
+{% for error in form.ticket_type.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}

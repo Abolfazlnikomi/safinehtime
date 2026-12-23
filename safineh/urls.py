@@ -4,8 +4,10 @@ from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
 from dashboard_module import pwa_views
+from ticketing_module.views import ticket_attachment
 
 urlpatterns = [
+    path("media/ticket_attachments/<path:name>", ticket_attachment, name="ticket_attachment"),
     path("manifest.webmanifest", pwa_views.manifest, name="pwa_manifest"),
     path("sw.js", pwa_views.service_worker, name="pwa_worker"),
     path("push/config/", pwa_views.push_config, name="push_config"),

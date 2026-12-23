@@ -1,0 +1,9 @@
+{% with name=student.user.get_full_name|default:student.user.username %}
+<label class="student-row">
+    <input type="radio" required name="recipient" value="{{ student.pk }}" data-label="{{ name }} · {{ student.user.username }}" {% if picked.pk == student.pk %}checked{% endif %}>
+    <span class="student-initial">{{ name|slice:":1" }}</span>
+    <span><strong>{{ name }} <bdi>{{ student.user.username }}</bdi></strong>
+        <small>{{ student.field.grade.school.name }} · {{ student.field.grade.title }} · {{ student.field.title }}</small>
+    </span>
+</label>
+{% endwith %}

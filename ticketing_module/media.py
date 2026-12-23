@@ -21,14 +21,29 @@ def classify(file):
              or head[8:12] == b"AVI " or head.startswith((b"FLV", b"\x00\x00\x01\xba")))
     if video and file.size > 20 * 1024 * 1024:
         raise ValidationError("حداکثر حجم مجاز ویدیو ۲۰ مگابایت است.")
-    if mime.startswith("audio/") and ((webm and b"A_OPUS" in head and not any(codec in head for codec in (b"V_VP", b"V_AV1", b"V_MPEG")))
-                                      or (ext == ".m4a" and b"vide" not in head)):
+    if webm and b"A_OPUS" in head and not any(codec in head for codec in (b"V_VP", b"V_AV1", b"V_MPEG")):
+        return "audio"
+    if ext == ".m4a" and b"vide" not in head:
+        return "audio"
+    if mime.startswith("audio/") and not (webm or mp4) and ext in {".webm", ".mp4"}:
         return "audio"
     if video:
         return "video"
     if mime.startswith("audio/") or ext in {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".opus"}:
         return "audio"
     return ""
+
+
+class StudentVoiceMixin:
+    def clean(self):
+        data = super().clean()
+        if not data.get("content") and "attachment" not in self.errors:
+            file = data.get("attachment")
+            if file and classify(file) == "audio":
+                data["content"] = "پیام صوتی"
+            else:
+                self.add_error("content", "متن پیام را بنویسید یا یک پیام صوتی ضبط کنید.")
+        return data
 
 
 def clean_attachment(self):

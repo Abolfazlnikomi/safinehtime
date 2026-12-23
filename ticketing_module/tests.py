@@ -161,8 +161,10 @@ class TicketingFlowTests(TestCase):
     def test_broadcast_is_private_and_live_reply_only_reaches_its_recipient(self):
         self.client.force_login(self.consultant_user)
         url = reverse("ticketing:create")
-        self.assertContains(self.client.get(url), "ارسال همگانی")
-        response = self.client.post(url, {"recipient": "all", "title": "گزارش", "content": "سلام"})
+        page = self.client.get(url)
+        self.assertContains(page, "ارسال همگانی")
+        response = self.client.post(url, {"recipient": "all", "title": "گزارش", "content": "سلام",
+                                          "ticket_type": TicketType.TECHNICAL, "audience": page.context["audience"]})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Ticket.objects.count(), 2)
         ticket = Ticket.objects.get(student=self.student)
@@ -182,6 +184,27 @@ class TicketingFlowTests(TestCase):
         self.assertEqual(feed["notifications"][0]["student_id"], self.student.pk)
         self.assertIn("پاسخ خصوصی", self.client.get(detail, {"live": 1, "version": version}).json()["html"])
         self.assertFalse(self.client.get(reverse("notifications_feed")).json()["notifications"])
+
+    def test_staff_audience_filters_and_lesson_validation(self):
+        admin = User.objects.create_user(username="sender", role=UserRole.ADMIN)
+        self.client.force_login(admin)
+        url = reverse("ticketing:create")
+        self.student_user.phone_number = "09120000001"
+        self.student_user.save()
+        data = {"ticket_type": TicketType.LESSON, "subject": self.subject.title, "school": str(self.school.pk),
+                "grade": self.grade.title, "q": "۰۹۱۲", "field": self.field.title}
+        result = self.client.get(url, {**data, "picker": "1"})
+        self.assertEqual(result.context["count"], 1)
+        payload = {**data, "title": "مرور", "content": "سلام", "recipient": self.other_student.pk}
+        self.assertEqual(self.client.post(url, payload).status_code, 200)
+        self.assertFalse(Ticket.objects.exists())
+        payload.update(recipient="all", audience=result.context["audience"])
+        self.client.post(url, {**payload, "q": ""})
+        self.assertFalse(Ticket.objects.exists())
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        ticket = Ticket.objects.get()
+        self.assertEqual((ticket.student, ticket.ticket_type, ticket.subject),
+                         (self.student, TicketType.LESSON, self.subject))
 
     def test_video_limit_and_cleanup_leave_message(self):
         from datetime import timedelta

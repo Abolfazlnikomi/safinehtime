@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% load shamsi static %}
-{% block extra_js %}<script src="{% static 'js/ticket-chat.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/ticket-chat.js' %}?v=2" defer></script>{% endblock %}
 
 {% block title %}تیکت #{{ ticket.pk }} | {{ ticket.title }}{% endblock %}
 {% block page_title %}جزئیات تیکت #{{ ticket.pk }}{% endblock %}
 {% block breadcrumb %}{{ ticket.title }}{% endblock %}
 
 {% block content %}
+{% include 'ticketing_module/_player_assets.html' %}
+
 <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
 
     <!-- ستون اصلی: پیام‌ها و فرم ارسال پاسخ -->

@@ -1,0 +1,33 @@
+<div class="student-filters">
+    <div class="ticket-field">{{ form.school.label_tag }}{{ form.school }}{{ form.school.errors }}</div>
+    <div class="ticket-field">{{ form.grade.label_tag }}{{ form.grade }}{{ form.grade.errors }}</div>
+    <div class="ticket-field">{{ form.field.label_tag }}{{ form.field }}{{ form.field.errors }}</div>
+</div>
+<div class="student-toolbar">
+    <strong>{{ count }} دانش‌آموز</strong>
+    <button type="button" data-reset><i class="fa-solid fa-rotate-right"></i> پاک کردن فیلترها</button>
+</div>
+<input type="hidden" name="audience" value="{{ audience }}">
+{{ form.recipient.errors }}
+{% if count %}
+<label class="student-row everyone">
+    <input type="radio" name="recipient" value="all" required data-label="همهٔ {{ count }} دانش‌آموز این فهرست">
+    <i class="fa-solid fa-users"></i>
+    <span><strong>ارسال همگانی</strong><small>همهٔ {{ count }} دانش‌آموز مطابق فیلترها، در تمام صفحات</small></span>
+</label>
+{% endif %}
+<div class="student-list">
+    {% if picked and picked not in page.object_list %}{% include "ticketing_module/_student_option.html" with student=picked %}{% endif %}
+    {% for student in page %}
+        {% include "ticketing_module/_student_option.html" %}
+    {% empty %}
+        <p class="empty-students">{% if form.lesson and not form.subject.value %}ابتدا درس مرتبط را انتخاب کنید.{% else %}دانش‌آموزی پیدا نشد. عبارت جست‌وجو یا فیلترها را تغییر دهید.{% endif %}</p>
+    {% endfor %}
+</div>
+{% if page.has_other_pages %}
+<div class="student-toolbar">
+    <button type="button" {% if page.has_previous %}data-page="{{ page.previous_page_number }}"{% else %}disabled{% endif %}>صفحه قبل</button>
+    <span>{{ page.number }} از {{ page.paginator.num_pages }}</span>
+    <button type="button" {% if page.has_next %}data-page="{{ page.next_page_number }}"{% else %}disabled{% endif %}>صفحه بعد</button>
+</div>
+{% endif %}

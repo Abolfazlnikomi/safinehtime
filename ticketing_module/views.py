@@ -1,4 +1,4 @@
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.cache import never_cache
 from dashboard_module.models import NotificationRead
@@ -48,6 +48,35 @@ ALL_ROLES = (
     UserRole.CONTENT_MODERATOR,
     UserRole.ADMIN,
 )
+
+
+@role_required(*ALL_ROLES)
+@never_cache
+def ticket_attachment(request, name):
+    from pathlib import Path
+    from mimetypes import guess_type
+
+    item = get_object_or_404(TicketMessage.objects.select_related("ticket__student__user"),
+                             attachment="ticket_attachments/" + name)
+    if not can_access_ticket(request.user, item.ticket) or item.video_expired:
+        raise Http404
+    reviewer = request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONTENT_MODERATOR)
+    if not reviewer and item.sender_id != request.user.pk and (
+        item.moderation_status != ModerationStatus.APPROVED or item.is_internal
+    ):
+        raise Http404
+    try:
+        stream = item.attachment.open("rb")
+    except FileNotFoundError:
+        raise Http404
+    mime = guess_type(name)[0] or "application/octet-stream"
+    if item.media_kind == "audio":
+        mime = {".webm": "audio/webm", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
+                ".opus": "audio/ogg"}.get(Path(name).suffix.lower(), mime)
+    inline = mime.startswith(("audio/", "video/")) or mime in ("image/jpeg", "image/png", "image/webp", "image/gif")
+    response = FileResponse(stream, content_type=mime, as_attachment=not inline, filename=Path(name).name)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def _has_attachment(file_value):
@@ -142,16 +171,20 @@ def ticket_list(request):
 def staff_ticket_create(request):
     from .forms import StaffTicketForm
 
-    form = StaffTicketForm(request.POST if request.method == "POST" else None, actor=request.user,
-                           initial={"recipient": request.GET.get("student", "")})
+    from django.core.paginator import Paginator
+
+    initial = request.GET.dict()
+    initial["recipient"] = request.GET.get("student", "")
+    form = StaffTicketForm(request.POST if request.method == "POST" else None, actor=request.user, initial=initial)
     if form.is_valid():
         data = form.cleaned_data
         broadcast = data["recipient"] == "all"
-        recipients = list(form.recipients.values()) if broadcast else [form.recipients[data["recipient"]]]
+        recipients = form.recipients
         queue = TicketQueue.ADMIN if request.user.is_superuser or request.user.role == UserRole.ADMIN else TicketQueue.CONSULTANT
         with transaction.atomic():
             tickets = Ticket.objects.bulk_create([
-                Ticket(student=s, title=data["title"], status=TicketStatus.OPEN, ticket_type=TicketType.PSYCHOLOGY,
+                Ticket(student=s, title=data["title"], status=TicketStatus.OPEN, ticket_type=data["ticket_type"],
+                       subject_id=form.subjects.get(s.field_id),
                        is_private_consultation=True, current_queue=queue, current_assignee_user=request.user)
                 for s in recipients
             ])
@@ -166,10 +199,23 @@ def staff_ticket_create(request):
             ])
         messages.success(request, f"پیام برای {len(tickets)} دانش‌آموز ارسال شد.")
         return redirect("ticketing:list") if broadcast else redirect("ticketing:detail", pk=tickets[0].pk)
-    return render(request, "ticketing_module/staff_create.html", {"form": form})
+    page = Paginator(form.students, 8).get_page(request.GET.get("page"))
+    selected = form["recipient"].value() or ""
+    picked = None
+    if selected.isdecimal() and len(selected) < 19:
+        picked = form.students.filter(pk=selected).first()
+    context = {
+        "form": form, "page": page, "picked": picked,
+        "count": form.students.values("user_id").distinct().count(),
+        "audience": form.audience,
+    }
+    if request.method == "GET" and request.GET.get("picker") == "1":
+        return render(request, "ticketing_module/_recipients.html", context)
+    return render(request, "ticketing_module/staff_create.html", context)
 
 
 @role_required(UserRole.STUDENT, UserRole.ADMIN, UserRole.CONSULTANT)
+@never_cache
 def ticket_create(request):
     if request.user.is_superuser or request.user.role != UserRole.STUDENT:
         return staff_ticket_create(request)

@@ -4,9 +4,10 @@
     <b aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></b>
   </button>
   <button type="button" class="voice-cancel" hidden>حذف صدا</button>
-  <audio hidden controls></audio>
+  {% include 'ticketing_module/_player.html' only %}
+  {% if user.role == 'STUDENT' %}<p class="voice-review"><i class="fa-solid fa-shield-halved"></i> پیام صوتی پس از تأیید ناظر به دست مشاور می‌رسد.</p>{% endif %}
   <small role="status"></small>
   <p class="text-xs leading-6 text-slate-500">حداکثر حجم ویدیو ۲۰ مگابایت است. ویدیو یک هفته پس از ارسال حذف می‌شود؛ برای نگهداری آن را دانلود کنید.</p>
 </div>
 <link rel="stylesheet" href="{% static 'css/ticket-voice.css' %}">
-<script src="{% static 'js/ticket-voice.js' %}" defer></script>
+<script src="{% static 'js/ticket-voice.js' %}?v=2" defer></script>

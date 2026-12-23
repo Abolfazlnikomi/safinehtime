@@ -238,6 +238,38 @@ class CounselingFlowTests(TestCase):
         self.client.force_login(self.consultant)
         self.assertContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), "پیام پیگیری دانش‌آموز")
 
+    def test_voice_only_requires_approval_even_with_direct_link(self):
+        from tempfile import TemporaryDirectory
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        StudentConsultantAssignment.objects.create(student=self.student, consultant=self.consultant)
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            self.client.force_login(self.student_user)
+            self.client.post(reverse("counseling:private_ticket"), {
+                "title": "پیام", "attachment": SimpleUploadedFile("voice.webm", b"audio", "audio/webm"),
+            })
+            ticket = Ticket.objects.get()
+            voice = ticket.messages.get()
+            self.assertEqual(voice.media_kind, "audio")
+            self.assertEqual(voice.moderation_status, ModerationStatus.PENDING)
+            self.client.force_login(self.consultant)
+            self.assertEqual(self.client.get(voice.attachment.url).status_code, 404)
+            self.client.force_login(self.moderator)
+            self.assertContains(self.client.get(reverse("ticketing:moderation_queue")), voice.attachment.url)
+            self.client.post(reverse("ticketing:moderate_message", args=[voice.pk]), {"decision": "approve"})
+            self.client.force_login(self.consultant)
+            response = self.client.get(voice.attachment.url)
+            self.assertEqual(b"".join(response.streaming_content), b"audio")
+            self.assertEqual(response["Content-Type"], "audio/webm")
+            self.client.force_login(self.student_user)
+            self.client.post(reverse("ticketing:add_message", args=[ticket.pk]), {
+                "attachment": SimpleUploadedFile("reply.m4a", b"reply", "audio/mp4"),
+            })
+            reply = ticket.messages.latest("pk")
+            self.client.force_login(self.consultant)
+            self.assertNotContains(self.client.get(reverse("ticketing:detail", args=[ticket.pk])), reply.attachment.url)
+            self.assertEqual(self.client.get(reply.attachment.url).status_code, 404)
+
     def test_private_ticket_with_attachment_still_requires_review(self):
         from tempfile import TemporaryDirectory
         from django.core.files.uploadedfile import SimpleUploadedFile

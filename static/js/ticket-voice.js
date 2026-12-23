@@ -1,10 +1,11 @@
 (() => {
   const box = document.querySelector('.voice-box');
   const form = box.closest('form');
-  const {attachment, content} = form.elements;
+  const {attachment} = form.elements;
   const button = box.querySelector('.voice-toggle');
   const cancel = box.querySelector('.voice-cancel');
-  const preview = box.querySelector('audio');
+  const player = box.querySelector('voice-player');
+  const preview = player.querySelector('audio');
   const status = box.querySelector('small');
   const label = button.querySelector('span');
   let recorder, timer, url, discarded;
@@ -12,13 +13,17 @@
     if (url) URL.revokeObjectURL(url);
     url = null;
     preview.removeAttribute('src');
-    preview.hidden = cancel.hidden = true;
-    if (content.value === 'پیام صوتی') content.value = '';
+    preview.load();
+    player.hidden = cancel.hidden = true;
     status.textContent = '';
   }
   attachment.addEventListener('change', () => {
     clear();
     const file = attachment.files[0];
+    if (file?.type.startsWith('audio/')) {
+      preview.src = url = URL.createObjectURL(file);
+      player.hidden = cancel.hidden = false;
+    }
     if (file && file.type.startsWith('video/') && file.size > 20 * 1024 * 1024) {
       attachment.value = '';
       status.textContent = 'حجم ویدیو بیشتر از ۲۰ مگابایت است.';
@@ -70,9 +75,7 @@
         transfer.items.add(file);
         attachment.files = transfer.files;
         attachment.dispatchEvent(new Event('change'));
-        if (!content.value.trim()) content.value = 'پیام صوتی';
-        preview.src = url = URL.createObjectURL(file);
-        preview.hidden = cancel.hidden = false;
+
         status.textContent = 'برای فرستادن صدا، ارسال را بزنید.';
       };
       recorder.start();

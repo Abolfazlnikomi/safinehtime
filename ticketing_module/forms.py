@@ -1,5 +1,5 @@
 from django import forms
-from ticketing_module.media import clean_attachment
+from ticketing_module.media import StudentVoiceMixin, clean_attachment
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
@@ -16,10 +16,11 @@ INPUT_CLASS = (
 )
 
 
-class TicketCreateForm(forms.ModelForm):
+class TicketCreateForm(StudentVoiceMixin, forms.ModelForm):
     clean_attachment = clean_attachment
 
     content = forms.CharField(
+        required=False,
         label="متن پرسش",
         widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 7}),
     )
@@ -72,7 +73,8 @@ class TicketMessageForm(forms.ModelForm):
         if not data.get("content"):
             if not data.get("attachment"):
                 raise forms.ValidationError("متن یا پیوست لازم است.")
-            data["content"] = "پیوست"
+            from .media import classify
+            data["content"] = "پیام صوتی" if classify(data["attachment"]) == "audio" else "پیوست"
         return data
 
     clean_attachment = clean_attachment
@@ -202,12 +204,25 @@ class TicketEditForm(forms.ModelForm):
 
 
 class StaffTicketForm(forms.Form):
-    recipient = forms.ChoiceField(label="گیرنده", widget=forms.Select(attrs={"class": INPUT_CLASS}))
-    title = forms.CharField(label="عنوان", max_length=255, widget=forms.TextInput(attrs={"class": INPUT_CLASS}))
-    content = forms.CharField(label="پیام", widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 5}))
+    ticket_type = forms.ChoiceField(
+        choices=[(k, v) for k, v in TicketType.choices if k != TicketType.STUDY],
+        widget=forms.RadioSelect, label="موضوع",
+    )
+    subject = forms.ChoiceField(required=False, label="درس")
+    school = forms.ChoiceField(required=False, label="مدرسه")
+    grade = forms.ChoiceField(required=False, label="پایه")
+    field = forms.ChoiceField(required=False, label="رشته")
+    q = forms.CharField(required=False, max_length=100, label="جست‌وجو", widget=forms.SearchInput(
+        attrs={"placeholder": "نام، نام خانوادگی، نام کاربری یا شماره موبایل", "autocomplete": "off"}))
+    recipient = forms.CharField(label="گیرنده", max_length=20, error_messages={"required": "گیرنده را انتخاب کنید."})
+    title = forms.CharField(label="عنوان", max_length=255, widget=forms.TextInput(
+        attrs={"placeholder": "عنوان کوتاه و روشن برای تیکت"}))
+    content = forms.CharField(label="پیام", widget=forms.Textarea(
+        attrs={"rows": 5, "placeholder": "پیام خود را برای دانش‌آموز بنویسید…"}))
 
     def __init__(self, *args, actor, **kwargs):
         from auth_module.models import Student
+        from users_module.models import School
 
         super().__init__(*args, **kwargs)
         students = Student.objects.filter(user__role=UserRole.STUDENT, user__is_active=True)
@@ -215,15 +230,57 @@ class StaffTicketForm(forms.Form):
             genders = set(Consultant.objects.filter(consultant=actor).values_list("ticket_student_gender", flat=True))
             if genders and "BOTH" not in genders:
                 students = students.filter(user__gender__in=genders)
-        self.students = students.select_related("user").order_by("user__last_name", "pk")
-        choices = [("", "انتخاب دانش‌آموز")]
-        seen = set()
-        self.recipients = {}
-        for s in self.students:
-            if s.user_id not in seen:
-                seen.add(s.user_id)
-                self.recipients[str(s.pk)] = s
-                choices.append((str(s.pk), f"{s.user.get_full_name()} ({s.user.username})"))
-        if seen:
-            choices.append(("all", f"ارسال همگانی • {len(seen)} دانش‌آموز"))
-        self.fields["recipient"].choices = choices
+
+        subjects = Subject.objects.filter(is_active=True, field_id__in=students.values("field_id"))
+        titles = subjects.order_by("title").values_list("title", flat=True).distinct()
+        self.fields["subject"].choices = [("", "انتخاب درس")] + [(x, x) for x in titles]
+        self.lesson = self["ticket_type"].value() == TicketType.LESSON
+        self.fields["subject"].required = self.lesson
+        self.subjects = {}
+        if self.lesson:
+            self.subjects = dict(subjects.filter(title=self["subject"].value()).order_by("-pk")
+                                 .values_list("field_id", "pk"))
+            students = students.filter(field_id__in=self.subjects)
+
+        schools = School.objects.filter(pk__in=students.values("field__grade__school_id")).order_by("name")
+        self.fields["school"].choices = [("", "همه مدارس")] + [
+            (str(s.pk), f"{s.name} · {s.city or s.province}") for s in schools.select_related("province")]
+        school = self["school"].value()
+        if school:
+            students = students.filter(field__grade__school_id=school) if school.isdecimal() and len(school)<19 else students.none()
+        for key, path, caption in [("grade", "field__grade__title", "همه پایه‌ها"),
+                                   ("field", "field__title", "همه رشته‌ها")]:
+            values = students.order_by(path).values_list(path, flat=True).distinct()
+            self.fields[key].choices = [("", caption)] + [(x, x) for x in values]
+            if self[key].value():
+                students = students.filter(**{path: self[key].value()})
+
+        query = (self["q"].value() or "")[:100].translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+        for term in query.split():
+            students = students.filter(Q(user__first_name__icontains=term) | Q(user__last_name__icontains=term)
+                                       | Q(user__username__icontains=term) | Q(user__phone_number__icontains=term))
+        self.students = students.select_related("user", "field__grade__school").order_by(
+            "user__last_name", "user__first_name", "pk")
+
+    def clean_recipient(self):
+        value = self.cleaned_data["recipient"]
+        if value == "all":
+            recipients = {}
+            for student in self.students:
+                recipients.setdefault(student.user_id, student)
+            self.recipients = list(recipients.values())
+            if self.data.get("audience") != self.audience:
+                raise forms.ValidationError("فهرست گیرندگان تغییر کرده است. دوباره بررسی کنید.")
+        elif value.isdecimal() and len(value) < 19:
+            self.recipients = list(self.students.filter(pk=value))
+        else:
+            self.recipients = []
+        if not self.recipients:
+            raise forms.ValidationError("دانش‌آموزی با این مشخصات پیدا نشد.")
+        return value
+
+    @property
+    def audience(self):
+        from django.core import signing
+        ids = self.students.order_by("pk").values_list("pk", flat=True)
+        return signing.Signer(salt="ticket-audience").signature(",".join(map(str, ids)))

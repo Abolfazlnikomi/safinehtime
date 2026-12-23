@@ -5,6 +5,8 @@
 {% block breadcrumb %}ثبت پرسش{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/ticket-create.css' %}">{% endblock %}
 {% block content %}
+{% include 'ticketing_module/_player_assets.html' %}
+
 <div class="ticket-create">
     <header class="ticket-intro">
         <div class="ticket-intro-icon"><i class="fa-regular fa-comments" aria-hidden="true"></i></div>
@@ -16,19 +18,7 @@
             {% if form.errors %}<div class="ticket-alert" role="alert">لطفاً موارد مشخص‌شده را بررسی و اصلاح کن.{{ form.non_field_errors }}</div>{% endif %}
             <fieldset class="ticket-section">
                 <legend><span class="ticket-step">۱</span> درباره چه موضوعی می‌پرسی؟</legend>
-                <div class="ticket-types">
-                    {% for choice in form.ticket_type %}
-                    <label class="ticket-type">
-                        {{ choice.tag }}
-                        <span class="ticket-type-body">
-                            {% if choice.data.value == 'LESSON' %}<i class="fa-solid fa-book-open" aria-hidden="true"></i><strong>درسی و آموزشی</strong><small>سؤال‌ها و اشکالات درسی</small>
-                            {% elif choice.data.value == 'TECHNICAL' %}<i class="fa-solid fa-headset" aria-hidden="true"></i><strong>پشتیبانی فنی</strong><small>مشکلات کار با سامانه</small>
-                            {% else %}<i class="fa-solid fa-brain ticket-psychology-icon" aria-hidden="true"></i><strong>روانشناسی و مشاوره</strong><small>راهنمایی و همراهی مشاور</small>{% endif %}
-                        </span>
-                    </label>
-                    {% endfor %}
-                </div>
-                {% for error in form.ticket_type.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}
+                {% include "ticketing_module/_topics.html" %}
                 <div class="ticket-subject ticket-field" id="ticket-subject" {% if form.subject.field.disabled %}hidden{% endif %}>
                     <label for="{{ form.subject.id_for_label }}">درس مرتبط <span class="ticket-required">*</span></label>
                     {{ form.subject }}
@@ -37,20 +27,20 @@
                 </div>
             </fieldset>
             <section class="ticket-section" aria-labelledby="ticket-message-heading">
-                <h3 id="ticket-message-heading"><span class="ticket-step">۲</span> پرسشت را بنویس</h3>
+                <h3 id="ticket-message-heading"><span class="ticket-step">۲</span> پرسشت را بنویس یا ضبط کن</h3>
                 <div class="ticket-field">
                     <label for="{{ form.title.id_for_label }}">عنوان پرسش <span class="ticket-required">*</span></label>
                     {{ form.title }}
                     {% for error in form.title.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}
                 </div>
                 <div class="ticket-field">
-                    <label for="{{ form.content.id_for_label }}">متن پرسش <span class="ticket-required">*</span></label>
+                    <label for="{{ form.content.id_for_label }}">متن پرسش یا پیام صوتی</label>
                     {{ form.content }}
                     {% for error in form.content.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}
                 </div>
                 <div class="ticket-attachment">
                     <label for="{{ form.attachment.id_for_label }}"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> فایل پیوست <span>اختیاری</span></label>
-                    <p class="ticket-hint">اگر تصویر یا فایلی به توضیح پرسشت کمک می‌کند، اینجا اضافه کن.</p>
+                    <p class="ticket-hint">می‌توانی به‌جای نوشتن متن، صدایت را ضبط کنی.</p>
                     {{ form.attachment }}
                     {% include 'ticketing_module/_voice.html' %}
                     {% for error in form.attachment.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}

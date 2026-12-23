@@ -1,5 +1,5 @@
 from django import forms
-from ticketing_module.media import clean_attachment
+from ticketing_module.media import StudentVoiceMixin, clean_attachment
 from django.contrib.auth import get_user_model
 
 from auth_module.models import UserRole
@@ -37,7 +37,7 @@ class AssignmentForm(forms.ModelForm):
         )
 
 
-class PrivateCounselingTicketForm(forms.Form):
+class PrivateCounselingTicketForm(StudentVoiceMixin, forms.Form):
     clean_attachment = clean_attachment
 
     title = forms.CharField(
@@ -48,6 +48,7 @@ class PrivateCounselingTicketForm(forms.Form):
         ),
     )
     content = forms.CharField(
+        required=False,
         label="پیام شما",
         widget=forms.Textarea(
             attrs={"class": GLASS_FIELD, "rows": 6, "placeholder": "هر چیزی که لازم است مشاورت بداند..."}

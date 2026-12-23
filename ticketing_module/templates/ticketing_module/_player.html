@@ -1,0 +1,12 @@
+<voice-player {% if not voice %}hidden{% endif %}>
+    <audio preload="metadata" {% if voice %}src="{{ voice.attachment.url }}"{% endif %}></audio>
+    <button type="button" class="vp-play" aria-label="پخش پیام صوتی"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+    <div class="vp-track">
+        <div class="vp-wave" dir="ltr">
+            <div class="vp-bars" aria-hidden="true"></div>
+            <input type="range" min="0" max="100" step="0.1" value="0" aria-label="موقعیت پخش">
+        </div>
+        <div class="vp-meta"><span>پیام صوتی</span><time dir="ltr">0:00 / —</time></div>
+    </div>
+    <button type="button" class="vp-speed" aria-label="سرعت پخش" dir="ltr">1×</button>
+</voice-player>
