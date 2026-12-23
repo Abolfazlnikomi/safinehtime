@@ -114,6 +114,7 @@ class Ticket(models.Model):
 
 
 class TicketMessage(models.Model):
+    media_kind = models.CharField(max_length=10, blank=True, db_index=True)
     edited_at = models.DateTimeField(null=True, blank=True)
     ticket = models.ForeignKey(
         Ticket, on_delete=models.CASCADE, related_name="messages"
@@ -152,6 +153,18 @@ class TicketMessage(models.Model):
         indexes = [models.Index(fields=["moderation_status", "created_at"])]
         verbose_name = "پیام تیکت"
         verbose_name_plural = "پیام‌های تیکت"
+
+    @property
+    def video_expired(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        return self.media_kind == "video" and self.created_at <= timezone.now() - timedelta(days=7)
+
+    def save(self, *args, **kwargs):
+        if self.attachment and not self.attachment._committed:
+            from .media import classify
+            self.media_kind = classify(self.attachment.file)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"پیام {self.sender} در تیکت #{self.ticket_id}"

@@ -228,6 +228,14 @@ class FanousDashboardTests(TestCase):
         self.assertContains(response, self.article.title)
         self.assertContains(response, 'id="notification-count"')
 
+    def test_reading_one_notification_persists_without_clearing_other_items(self):
+        self.client.post(reverse("notifications_read"), {"event_keys": [f"blog:{self.post.pk}"]},
+                         content_type="application/json")
+        self.client.logout()
+        self.client.force_login(self.user)
+        items = self.client.get(reverse("notifications_feed")).json()["notifications"]
+        self.assertEqual([item["kind"] for item in items], ["news"])
+
     def test_marking_notifications_read_clears_new_content_badge(self):
         response = self.client.post(reverse("notifications_read"))
         self.assertEqual(response.status_code, 200)

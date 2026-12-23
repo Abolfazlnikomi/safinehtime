@@ -1,4 +1,5 @@
 from django import forms
+from ticketing_module.media import clean_attachment
 from django.contrib.auth import get_user_model
 
 from auth_module.models import UserRole
@@ -37,6 +38,8 @@ class AssignmentForm(forms.ModelForm):
 
 
 class PrivateCounselingTicketForm(forms.Form):
+    clean_attachment = clean_attachment
+
     title = forms.CharField(
         label="موضوع گفت‌وگو",
         max_length=255,

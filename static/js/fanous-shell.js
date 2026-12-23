@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let feed = JSON.parse(initialFeed.textContent);
   if (!feed || !Array.isArray(feed.events) || !Array.isArray(feed.notifications)) return;
   let clockOffset = Date.parse(feed.now) - Date.now();
-  let marking = false;
+  const opened = new Set();
   let refreshing = false;
   const numberFormat = new Intl.NumberFormat('fa-IR', {minimumIntegerDigits: 2, useGrouping: false});
   const dateFormat = new Intl.DateTimeFormat('fa-IR', {month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'});
@@ -43,6 +43,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
   const updateBadge = () => {
+    document.querySelectorAll('[data-student-chat]').forEach(link => {
+      const fresh = feed.notifications.some(item => item.unread && String(item.student_id) === link.dataset.studentChat);
+      link.style.color = fresh ? '#dc2626' : '';
+      link.style.background = fresh ? '#fee2e2' : '';
+      link.title = fresh ? 'پیام خوانده‌نشده' : 'گفت‌وگوها';
+    });
     const count = feed.notifications.filter(item => item.unread).length;
     let badge = document.getElementById('notification-count');
     if (count && !badge) {
@@ -62,6 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
     feed.notifications.forEach(item => {
       const link = element('a', 'fanous-notification-item');
       link.href = item.url;
+      if (!item.unread) link.style.opacity = '.65';
+      link.addEventListener('click', () => { if (['quiz','classroom'].includes(item.kind)) markRead(item); });
       const symbol = element('span', `notification-symbol ${item.kind}`);
       const icons = {blog: 'fa-pen-nib', news: 'fa-newspaper', classroom: 'fa-chalkboard-user', quiz: 'fa-clipboard-question'};
       symbol.append(element('i', `fa-solid ${icons[item.kind] || 'fa-bell'}`));
@@ -75,28 +83,28 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBadge();
   };
   const csrfToken = () => document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || button?.dataset.csrf || '';
-  const markRead = async () => {
-    if (marking || !feed.notifications.some(item => item.unread)) return;
-    marking = true;
-    const displayed = [...feed.notifications];
+  const markRead = async item => {
+    if (!item.unread || !item.key) return;
+    opened.add(item.key);
+    item.unread = false;
+    updateBadge();
     try {
       const response = await fetch(button.dataset.readUrl, {
-        method: 'POST',
+        method: 'POST', keepalive: true, credentials: 'same-origin',
         headers: {'X-CSRFToken': csrfToken(), 'Content-Type': 'application/json'},
-        body: JSON.stringify({event_keys: displayed.filter(item => item.key).map(item => item.key), seen_at: feed.now}),
-        credentials: 'same-origin'
+        body: JSON.stringify({event_keys: [item.key]}),
       });
-      if (!response.ok || !(await response.json()).ok) throw new Error('mark-read failed');
-      displayed.forEach(item => { item.unread = false; });
-      updateBadge();
+      if (!response.ok) throw new Error();
     } catch (_) {
-      button.setAttribute('title', 'ثبت خواندن اعلان‌ها انجام نشد؛ دوباره تلاش کنید.');
-    } finally { marking = false; }
+      opened.delete(item.key);
+      item.unread = true;
+      updateBadge();
+    }
   };
   button.addEventListener('click', event => {
     event.stopPropagation();
     setOpen(panel.classList.contains('hidden'));
-    if (!panel.classList.contains('hidden')) markRead();
+
   });
   document.addEventListener('click', event => {
     if (!panel.contains(event.target) && !button.contains(event.target)) setOpen(false);
@@ -160,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const toast = event => {
     const key = `fanous-start:${feed.user_id}:${eventKey(event, true)}`;
-    if (notified.has(key)) return;
+    if (notified.has(key) || feed.notifications.some(item => item.key === eventKey(event, true) && !item.unread)) return;
     notified.add(key);
     try {
       if (sessionStorage.getItem(key)) return;
@@ -171,6 +179,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const notice = element('div', `fanous-event-toast ${event.kind}`);
     const link = element('a', '', `${eventLabel(event)} شروع شد: ${event.title}`);
     link.href = event.url;
+    link.addEventListener('click', () => {
+      const item = feed.notifications.find(i => i.key === eventKey(event, true));
+      if (item) markRead(item);
+    });
     const close = element('button', '', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'بستن اعلان');
@@ -227,6 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('feed failed');
       const nextFeed = await response.json();
       feed = nextFeed;
+      feed.notifications.forEach(item => { if (opened.has(item.key)) item.unread = false; });
       clockOffset = Date.parse(feed.now) - Date.now();
       renderSchedule();
       renderNotifications();
@@ -239,6 +252,8 @@ document.addEventListener('DOMContentLoaded', () => {
   renderNotifications();
   tick();
   window.setInterval(tick, 1000);
-  window.setInterval(refresh, 30000);
+  window.setInterval(refresh, document.querySelector('[data-student-chat]') ? 8000 : 30000);
+  document.addEventListener('ticket:read', refresh);
+  window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refresh(); } });
 });

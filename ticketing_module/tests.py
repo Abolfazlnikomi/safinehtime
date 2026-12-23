@@ -158,6 +158,58 @@ class TicketingFlowTests(TestCase):
         self.assertIsNone(stale.logs.get(action=TicketAuditLog.Action.CLOSED).actor)
         self.assertNotEqual(active.status, TicketStatus.CLOSED)
 
+    def test_broadcast_is_private_and_live_reply_only_reaches_its_recipient(self):
+        self.client.force_login(self.consultant_user)
+        url = reverse("ticketing:create")
+        self.assertContains(self.client.get(url), "ارسال همگانی")
+        response = self.client.post(url, {"recipient": "all", "title": "گزارش", "content": "سلام"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Ticket.objects.count(), 2)
+        ticket = Ticket.objects.get(student=self.student)
+        detail = reverse("ticketing:detail", args=[ticket.pk])
+        version = ticket.updated_at.isoformat()
+        self.client.force_login(self.other_student_user)
+        self.assertEqual(self.client.get(detail, {"live": 1}).status_code, 403)
+        self.client.force_login(self.student_user)
+        self.client.get(detail)
+        self.client.logout()
+        self.client.force_login(self.student_user)
+        self.assertFalse(self.client.get(reverse("notifications_feed")).json()["notifications"])
+        self.client.post(reverse("ticketing:add_message", args=[ticket.pk]), {"content": "پاسخ خصوصی"},
+                         HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.client.force_login(self.consultant_user)
+        feed = self.client.get(reverse("notifications_feed")).json()
+        self.assertEqual(feed["notifications"][0]["student_id"], self.student.pk)
+        self.assertIn("پاسخ خصوصی", self.client.get(detail, {"live": 1, "version": version}).json()["html"])
+        self.assertFalse(self.client.get(reverse("notifications_feed")).json()["notifications"])
+
+    def test_video_limit_and_cleanup_leave_message(self):
+        from datetime import timedelta
+        from tempfile import TemporaryDirectory
+        from django.utils import timezone
+        from .media import purge_videos
+        from .forms import TicketMessageForm
+
+        file = SimpleUploadedFile("video.MP4", b"movie")
+        file.size = 20 * 1024 * 1024 + 1
+        self.assertFalse(TicketMessageForm({}, {"attachment": file}).is_valid())
+        file.size -= 1
+        form = TicketMessageForm({}, {"attachment": file})
+        self.assertTrue(form.is_valid(), form.errors)
+        ticket, _ = self.create_ticket()
+        with TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
+            item = form.save(commit=False)
+            item.sender, item.ticket = self.student_user, ticket
+            item.save()
+            name = item.attachment.name
+            purge_videos()
+            self.assertTrue(item.attachment.storage.exists(name))
+            TicketMessage.objects.filter(pk=item.pk).update(created_at=timezone.now()-timedelta(days=7))
+            purge_videos()
+            item.refresh_from_db()
+            self.assertTrue(item.video_expired)
+            self.assertFalse(item.attachment.storage.exists(name))
+
     def test_ticket_alerts_respect_approval_scope_and_sender(self):
         from django.utils import timezone
         from .notifications import ticket_notifications

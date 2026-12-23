@@ -11,6 +11,9 @@ def post_list(request):
 
 def post_detail(request, slug):
     post = get_object_or_404(Post.published, slug=slug)
+    if request.user.is_authenticated:
+        from dashboard_module.models import NotificationRead
+        NotificationRead.record(request.user, [f"blog:{post.pk}"])
     return render(request, "blog/post_detail.html", {"post": post, "categories": Category.objects.all()})
 
 

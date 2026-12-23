@@ -382,7 +382,7 @@
     <div class="main-wrapper min-h-screen">
 
         <!-- Topbar -->
-        <header class="fanous-topbar sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
+        <header class="fanous-topbar relative lg:sticky lg:top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
             <div class="flex min-h-[72px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
 
                 <!-- Right Side -->
@@ -774,7 +774,7 @@
 <script src="{% static 'js/app.js' %}"></script>
 {{ fanous_event_feed|json_script:"fanous-event-feed" }}
 <div id="fanous-event-toasts" aria-live="polite" aria-atomic="false"></div>
-<script src="{% static 'js/fanous-shell.js' %}"></script>
+<script src="{% static 'js/fanous-shell.js' %}?v=5"></script>
 
 {% if user.is_authenticated %}
 {% load curriculum %}{% curriculum_selection_data as curriculum_selection %}

@@ -12,7 +12,7 @@ from django.utils.dateparse import parse_datetime
 from blog_module.models import Post
 from news_module.models import Article
 from ticketing_module.notifications import ticket_notifications
-from .models import PushKey, PushSubscription, RoleAvailability
+from .models import NotificationRead, PushKey, PushSubscription, RoleAvailability
 from .schedule import event_notification, scheduled_events
 
 logger = logging.getLogger(__name__)
@@ -63,13 +63,16 @@ def notification_changes(subscription, now):
     user = subscription.user
     since = max(subscription.last_checked, now - timedelta(days=7))
     fresh_content = (
-        Post.published.filter(published_at__gt=since, published_at__lte=now).exists()
-        or Article.objects.published().visible_to(user).filter(published_at__gt=since, published_at__lte=now).exists()
+        NotificationRead.unread(Post.published.filter(published_at__gt=since, published_at__lte=now),
+                                user, "blog:").exists()
+        or NotificationRead.unread(Article.objects.published().visible_to(user).filter(
+            published_at__gt=since, published_at__lte=now), user, "news:").exists()
     )
     seen = set(subscription.seen_events)
     events = [event_notification(event) for event in scheduled_events(user, now)
               if parse_datetime(event["starts_at"]) <= now + timedelta(hours=24)]
     keys = [event["key"] for event in events]
+    seen.update(NotificationRead.objects.filter(user=user, key__in=keys).values_list("key", flat=True))
     tickets = ticket_notifications(user, since, now, limit=2)
     return fresh_content or any(key not in seen for key in keys), keys, tickets
 

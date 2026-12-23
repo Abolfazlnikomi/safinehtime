@@ -49,3 +49,21 @@ class PushSubscription(models.Model):
     session_key = models.CharField(max_length=40, db_index=True)
     last_checked = models.DateTimeField()
     seen_events = models.JSONField(default=list)
+
+
+class NotificationRead(models.Model):
+    user = models.ForeignKey("auth_module.User", on_delete=models.CASCADE)
+    key = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "key"], name="unique_notification_read")]
+
+    @classmethod
+    def record(cls, user, keys):
+        cls.objects.bulk_create([cls(user=user, key=k) for k in set(keys)], ignore_conflicts=True)
+
+    @classmethod
+    def unread(cls, queryset, user, prefix):
+        from django.db.models.functions import Cast, Concat
+        key = Concat(models.Value(prefix), Cast(models.OuterRef("pk"), models.CharField()))
+        return queryset.filter(~models.Exists(cls.objects.filter(user=user, key=key)))

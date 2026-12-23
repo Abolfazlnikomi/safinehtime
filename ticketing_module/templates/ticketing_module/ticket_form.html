@@ -52,6 +52,7 @@
                     <label for="{{ form.attachment.id_for_label }}"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> فایل پیوست <span>اختیاری</span></label>
                     <p class="ticket-hint">اگر تصویر یا فایلی به توضیح پرسشت کمک می‌کند، اینجا اضافه کن.</p>
                     {{ form.attachment }}
+                    {% include 'ticketing_module/_voice.html' %}
                     {% for error in form.attachment.errors %}<p class="ticket-error">{{ error }}</p>{% endfor %}
                 </div>
             </section>

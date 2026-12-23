@@ -105,6 +105,9 @@ def article_detail(request, slug):
         "article": article,
         "related_articles": related_articles,
     }
+    if request.user.is_authenticated:
+        from dashboard_module.models import NotificationRead
+        NotificationRead.record(request.user, [f"news:{article.pk}"])
     return render(request, "news_module/article_detail.html", context)
 
 

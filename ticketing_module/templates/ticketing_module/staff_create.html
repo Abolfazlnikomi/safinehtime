@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block page_title %}تیکت جدید{% endblock %}
+{% block content %}
+<form method="post" class="mx-auto max-w-2xl space-y-5 rounded-3xl border bg-white p-6 shadow-sm"
+      onsubmit="return this.recipient.value !== 'all' || confirm('پیام برای تمام دانش‌آموزان مجاز ارسال شود؟')">
+  {% csrf_token %}
+  <h1 class="font-black text-lg">ارسال تیکت فردی یا همگانی</h1>
+  <p class="rounded-xl bg-blue-50 p-4 text-xs leading-6 text-blue-800">در ارسال همگانی برای هر دانش‌آموز یک گفت‌وگوی جدا ساخته می‌شود. دانش‌آموزان پاسخ‌های یکدیگر را نمی‌بینند.</p>
+  {% for field in form %}<div><label class="block mb-2 text-sm" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+  <button class="rounded-xl bg-blue-600 px-5 py-3 text-white">ارسال تیکت</button>
+</form>
+{% endblock %}

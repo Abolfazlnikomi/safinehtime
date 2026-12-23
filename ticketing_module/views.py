@@ -1,3 +1,7 @@
+from django.http import JsonResponse
+from django.template.loader import render_to_string
+from django.views.decorators.cache import never_cache
+from dashboard_module.models import NotificationRead
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -111,6 +115,9 @@ def ticket_list(request):
     close_inactive_tickets()
     tickets = visible_tickets_for(request.user)
 
+    student_id = request.GET.get("student", "")
+    if student_id.isdecimal() and len(student_id) < 19:
+        tickets = tickets.filter(student_id=student_id)
     status = request.GET.get("status")
     ticket_type = request.GET.get("type")
 
@@ -132,8 +139,40 @@ def ticket_list(request):
     )
 
 
-@role_required(UserRole.STUDENT)
+def staff_ticket_create(request):
+    from .forms import StaffTicketForm
+
+    form = StaffTicketForm(request.POST if request.method == "POST" else None, actor=request.user,
+                           initial={"recipient": request.GET.get("student", "")})
+    if form.is_valid():
+        data = form.cleaned_data
+        broadcast = data["recipient"] == "all"
+        recipients = list(form.recipients.values()) if broadcast else [form.recipients[data["recipient"]]]
+        queue = TicketQueue.ADMIN if request.user.is_superuser or request.user.role == UserRole.ADMIN else TicketQueue.CONSULTANT
+        with transaction.atomic():
+            tickets = Ticket.objects.bulk_create([
+                Ticket(student=s, title=data["title"], status=TicketStatus.OPEN, ticket_type=TicketType.PSYCHOLOGY,
+                       is_private_consultation=True, current_queue=queue, current_assignee_user=request.user)
+                for s in recipients
+            ])
+            TicketMessage.objects.bulk_create([
+                TicketMessage(ticket=t, sender=request.user, content=data["content"],
+                              moderation_status=ModerationStatus.APPROVED, is_approved_by_moderator=True)
+                for t in tickets
+            ])
+            TicketAuditLog.objects.bulk_create([
+                TicketAuditLog(ticket=t, actor=request.user, action=TicketAuditLog.Action.CREATED,
+                               to_queue=queue, metadata={"broadcast": broadcast}) for t in tickets
+            ])
+        messages.success(request, f"پیام برای {len(tickets)} دانش‌آموز ارسال شد.")
+        return redirect("ticketing:list") if broadcast else redirect("ticketing:detail", pk=tickets[0].pk)
+    return render(request, "ticketing_module/staff_create.html", {"form": form})
+
+
+@role_required(UserRole.STUDENT, UserRole.ADMIN, UserRole.CONSULTANT)
 def ticket_create(request):
+    if request.user.is_superuser or request.user.role != UserRole.STUDENT:
+        return staff_ticket_create(request)
     student = student_profile_for(request.user)
 
     if not student:
@@ -241,8 +280,10 @@ def _visible_messages(ticket, user):
 
 
 @role_required(*ALL_ROLES)
+@never_cache
 def ticket_detail(request, pk):
-    close_inactive_tickets(Ticket.objects.filter(pk=pk))
+    if request.GET.get("live") != "1":
+        close_inactive_tickets(Ticket.objects.filter(pk=pk))
     ticket = get_object_or_404(
         Ticket.objects.select_related(
             "student__user",
@@ -256,6 +297,22 @@ def ticket_detail(request, pk):
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied("این تیکت در محدوده دسترسی شما نیست.")
 
+    live = request.GET.get("live") == "1"
+    version = ticket.updated_at.isoformat()
+    if live and request.GET.get("version") == version:
+        return JsonResponse({"version": version})
+    thread = list(_visible_messages(ticket, request.user).order_by("created_at", "pk"))
+    NotificationRead.record(request.user, (f"ticket:{m.pk}" for m in thread if m.sender_id != request.user.pk))
+    thread_context = {
+        "ticket": ticket, "ticket_messages": thread, "version": version,
+        "can_edit_messages": ticket.status != TicketStatus.CLOSED and (
+            request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONSULTANT)),
+        "can_moderate": ticket.status != TicketStatus.CLOSED and (
+            request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONTENT_MODERATOR)),
+    }
+    if live:
+        return JsonResponse({"version": version, "closed": ticket.status == TicketStatus.CLOSED,
+                             "html": render_to_string("ticketing_module/_thread.html", thread_context, request=request)})
     previous_tickets = Ticket.objects.none()
 
     if request.user.role in STAFF_ROLES or request.user.is_superuser:
@@ -267,15 +324,6 @@ def ticket_detail(request, pk):
             .exclude(pk=ticket.pk)
             .order_by("-created_at")[:10]
         )
-
-    can_moderate = (
-        request.user.is_superuser
-        or request.user.role
-        in {
-            UserRole.CONTENT_MODERATOR,
-            UserRole.ADMIN,
-        }
-    )
 
     can_edit = (
         not ticket.is_private_consultation
@@ -308,8 +356,7 @@ def ticket_detail(request, pk):
         {
             "ticket": ticket,
             "can_close": can_close_ticket(request.user, ticket),
-            "ticket_messages": _visible_messages(ticket, request.user),
-            "can_edit_messages": ticket.status != TicketStatus.CLOSED and (request.user.is_superuser or request.user.role in (UserRole.ADMIN, UserRole.CONSULTANT)),
+            **thread_context,
             "message_form": TicketMessageForm(),
             "referral_form": ReferralForm(
                 actor=request.user,
@@ -317,7 +364,6 @@ def ticket_detail(request, pk):
             ),
             "edit_form": TicketEditForm(instance=ticket),
             "previous_tickets": previous_tickets,
-            "can_moderate": can_moderate and ticket.status != TicketStatus.CLOSED,
             "can_edit": can_edit and ticket.status != TicketStatus.CLOSED,
             "can_refer": can_refer and ticket.status != TicketStatus.CLOSED,
             "can_view_student_academic_details": (
@@ -350,7 +396,10 @@ def add_message(request, pk):
     if not can_access_ticket(request.user, ticket):
         raise PermissionDenied
 
+    ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     if ticket.status == TicketStatus.CLOSED:
+        if ajax:
+            return JsonResponse({"error": "این تیکت بسته شده است."}, status=409)
         messages.error(
             request,
             "برای تیکت بسته‌شده نمی‌توان پیام فرستاد.",
@@ -413,10 +462,14 @@ def add_message(request, pk):
                 },
             )
 
+        if ajax:
+            return JsonResponse({"notice": success_message})
         messages.success(request, success_message)
-
     else:
-        messages.error(request, "متن پیام یا فایل ارسالی معتبر نیست.")
+        error = next(iter(form.errors.values()))[0]
+        if ajax:
+            return JsonResponse({"error": error}, status=400)
+        messages.error(request, error)
 
     return redirect("ticketing:detail", pk=pk)
 

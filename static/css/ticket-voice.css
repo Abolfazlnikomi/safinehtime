@@ -1,0 +1,13 @@
+.voice-box {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+.voice-box p {width:100%}
+.voice-box audio {max-width:100%}
+.voice-box button {font-size:.8rem;font-weight:700;color:#4338ca}
+.voice-box .voice-toggle {display:inline-flex;align-items:center;gap:.65rem;border-radius:2rem;background:#eef2ff;padding:.8rem 1rem}
+.voice-box.recording .voice-toggle {background:#fff1f2;color:#be123c;box-shadow:0 0 0 4px #ffe4e6}
+.voice-toggle b {display:none}
+.recording .voice-toggle b {display:flex;gap:3px;align-items:center;height:20px}
+.voice-toggle b i {width:3px;height:18px;background:currentColor;border-radius:8px;animation:voice-wave .62s infinite alternate ease-in-out}
+.voice-toggle b i:nth-child(2n) {animation-delay:-.4s}
+.voice-toggle b i:nth-child(3n) {animation-delay:-.22s}
+@keyframes voice-wave {from {transform:scaleY(.2)} to {transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.voice-toggle b i{animation:none}}

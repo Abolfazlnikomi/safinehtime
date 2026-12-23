@@ -86,6 +86,19 @@ class StudentRecordTests(TestCase):
         cls.trustee = User.objects.create_user(username='record-trustee', role=UserRole.PROVINCE_TRUSTEE)
         cls.access, _ = Access.objects.get_or_create(name='student_record', subject=None)
 
+    def test_bulk_scores_are_scoped_and_zero_counts_in_average(self):
+        from urllib.parse import urlencode
+        self.client.force_login(self.admin)
+        url = reverse('student_records:bulk') + '?' + urlencode({'subject': self.subject.title, 'field': self.field.pk})
+        self.assertContains(self.client.get(url), self.student_user.first_name)
+        data = {'title': 'کلاس', f'score_{self.student.pk}': '0'}
+        self.assertEqual(self.client.post(url, {**data, 'score_999999': '15'}).status_code, 403)
+        self.assertFalse(SubjectGrade.objects.exists())
+        for score in ('0', '18.50'):
+            data[f'score_{self.student.pk}'] = score
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(self.client.get(self.url()).context['rows'][0]['grade'], Decimal('9.25'))
+
     def url(self):
         return reverse('student_records:detail', args=[self.student.pk])
 

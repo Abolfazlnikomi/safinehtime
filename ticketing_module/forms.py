@@ -1,4 +1,5 @@
 from django import forms
+from ticketing_module.media import clean_attachment
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
@@ -16,6 +17,8 @@ INPUT_CLASS = (
 
 
 class TicketCreateForm(forms.ModelForm):
+    clean_attachment = clean_attachment
+
     content = forms.CharField(
         label="متن پرسش",
         widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 7}),
@@ -60,6 +63,20 @@ class TicketCreateForm(forms.ModelForm):
 
 
 class TicketMessageForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["content"].required = False
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("content"):
+            if not data.get("attachment"):
+                raise forms.ValidationError("متن یا پیوست لازم است.")
+            data["content"] = "پیوست"
+        return data
+
+    clean_attachment = clean_attachment
+
     class Meta:
         model = TicketMessage
         fields = ["content", "attachment"]
@@ -182,3 +199,31 @@ class TicketEditForm(forms.ModelForm):
         if cleaned.get("ticket_type") != TicketType.LESSON:
             cleaned["subject"] = None
         return cleaned
+
+
+class StaffTicketForm(forms.Form):
+    recipient = forms.ChoiceField(label="گیرنده", widget=forms.Select(attrs={"class": INPUT_CLASS}))
+    title = forms.CharField(label="عنوان", max_length=255, widget=forms.TextInput(attrs={"class": INPUT_CLASS}))
+    content = forms.CharField(label="پیام", widget=forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 5}))
+
+    def __init__(self, *args, actor, **kwargs):
+        from auth_module.models import Student
+
+        super().__init__(*args, **kwargs)
+        students = Student.objects.filter(user__role=UserRole.STUDENT, user__is_active=True)
+        if actor.role == UserRole.CONSULTANT and not actor.is_superuser:
+            genders = set(Consultant.objects.filter(consultant=actor).values_list("ticket_student_gender", flat=True))
+            if genders and "BOTH" not in genders:
+                students = students.filter(user__gender__in=genders)
+        self.students = students.select_related("user").order_by("user__last_name", "pk")
+        choices = [("", "انتخاب دانش‌آموز")]
+        seen = set()
+        self.recipients = {}
+        for s in self.students:
+            if s.user_id not in seen:
+                seen.add(s.user_id)
+                self.recipients[str(s.pk)] = s
+                choices.append((str(s.pk), f"{s.user.get_full_name()} ({s.user.username})"))
+        if seen:
+            choices.append(("all", f"ارسال همگانی • {len(seen)} دانش‌آموز"))
+        self.fields["recipient"].choices = choices

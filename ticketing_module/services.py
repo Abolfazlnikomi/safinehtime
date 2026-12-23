@@ -122,15 +122,11 @@ def visible_tickets_for(user):
             is_private_consultation=False,
         )
     if user.role == UserRole.CONSULTANT:
-        private_ids = [
-            ticket.pk
-            for ticket in queryset.filter(
-                is_private_consultation=True,
-                current_queue=TicketQueue.CONSULTANT,
-                current_assignee_user=user,
-            )
-            if can_access_ticket(user, ticket)
-        ]
+        private = Q(is_private_consultation=True, current_queue=TicketQueue.CONSULTANT,
+                    current_assignee_user=user)
+        genders = set(Consultant.objects.filter(consultant=user).values_list("ticket_student_gender", flat=True))
+        if genders and "BOTH" not in genders:
+            private &= Q(student__user__gender__in=genders)
         candidate_ids = []
         for ticket in queryset.filter(
             Q(current_queue=TicketQueue.CONSULTANT) | Q(current_assignee_user=user),
@@ -138,7 +134,7 @@ def visible_tickets_for(user):
         ):
             if consultant_can_access(user, ticket):
                 candidate_ids.append(ticket.pk)
-        return queryset.filter(Q(pk__in=candidate_ids) | Q(pk__in=private_ids))
+        return queryset.filter(Q(pk__in=candidate_ids) | private)
     return queryset.none()
 
 

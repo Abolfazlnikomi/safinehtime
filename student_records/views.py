@@ -146,3 +146,66 @@ def report_image(request, pk, report_id):
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@login_required
+def bulk_grades(request):
+    from django import forms
+    from .models import SubjectGrade
+
+    require_access(request.user)
+    scope = students_for(request.user).filter(user__role='STUDENT', user__is_active=True)
+    group = scope
+    options = []
+    for key, label, path, fields in [
+        ('province', 'استان', 'field__grade__school__province', ['name']),
+        ('school', 'مدرسه', 'field__grade__school', ['name', 'city']),
+        ('field', 'کلاس', 'field', ['grade__school__name', 'grade__title', 'title']),
+        ('consultant', 'مشاور', 'consultant_assignment__consultant', ['first_name', 'last_name', 'username']),
+    ]:
+        selected = request.GET.get(key, '')
+        if selected:
+            if not selected.isdecimal() or len(selected) > 18:
+                raise Http404
+            group = group.filter(**{path: int(selected)})
+        choices = []
+        for pk, *parts in scope.order_by().values_list(path, *[path+'__'+x for x in fields]).distinct():
+            if pk:
+                if key == 'province':
+                    parts = [dict(Province._meta.get_field('name').choices).get(parts[0], parts[0])]
+                choices.append((str(pk), ' · '.join(filter(None, parts))))
+        options.append((key, label, sorted(choices, key=lambda x: x[1]), selected))
+
+    subjects = Subject.objects.filter(field_id__in=group.values('field_id'), is_active=True)
+    titles = subjects.values_list('title', flat=True).order_by('title').distinct()
+    title = request.GET.get('subject', '')
+    mapping = dict(subjects.filter(title=title).order_by('-pk').values_list('field_id', 'pk'))
+    students = group.filter(field_id__in=mapping).order_by('user__last_name', 'user__first_name', 'pk')
+    page = Paginator(students, 100).get_page(request.GET.get('page'))
+    form = forms.Form(request.POST if request.method == 'POST' else None)
+    form.fields['title'] = forms.CharField(max_length=150, initial='ارزیابی ' + title)
+    rows = []
+    for student in page:
+        name = f'score_{student.pk}'
+        form.fields[name] = forms.DecimalField(required=False, min_value=0, max_value=20,
+                                               decimal_places=2, max_digits=4,
+                                               widget=forms.NumberInput(attrs={'inputmode': 'decimal', 'step': '0.01'}))
+        rows.append((student, form[name]))
+    if form.is_bound:
+        if any(k.startswith('score_') and k not in form.fields for k in request.POST):
+            raise PermissionDenied
+        if form.is_valid():
+            scores = [(s, form.cleaned_data[b.name]) for s, b in rows if form.cleaned_data[b.name] is not None]
+            if scores:
+                with transaction.atomic():
+                    for student, score in scores:
+                        report = ReportCard.objects.create(student=student, created_by=request.user,
+                                                           title=form.cleaned_data['title'])
+                        SubjectGrade.objects.create(report=report, subject_id=mapping[student.field_id], score=score)
+                messages.success(request, f'{len(scores)} نمره در پرونده‌ها ثبت شد.')
+                return redirect(request.get_full_path())
+            form.add_error(None, 'حداقل یک نمره وارد کنید.')
+    params = request.GET.copy()
+    params.pop('page', None)
+    return render(request, 'student_records/bulk.html', dict(options=options, titles=titles, title=title,
+                  rows=rows, form=form, page=page, query=params.urlencode()))

@@ -8,6 +8,7 @@ from auth_module.models import UserRole
 from blog_module.models import Post
 from news_module.models import Article
 from ticketing_module.notifications import ticket_notifications
+from .models import NotificationRead
 from .schedule import event_notification, scheduled_events
 
 
@@ -36,26 +37,25 @@ def fanous_shell(request):
         return {}
 
     now = timezone.now()
-    raw_last_seen = request.session.get("fanous_content_seen_at")
-    last_seen = parse_datetime(raw_last_seen) if raw_last_seen else None
-    if last_seen is None:
-        last_seen = now - timedelta(days=7)
-    if timezone.is_naive(last_seen):
-        last_seen = timezone.make_aware(last_seen)
+    legacy = NotificationRead.objects.filter(user=request.user, key__startswith="legacy:").values_list(
+        "key", flat=True).first()
+    last_seen = request.user.date_joined - timedelta(microseconds=1)
+    if legacy:
+        last_seen = max(last_seen, parse_datetime(legacy.removeprefix("legacy:")))
 
     posts = list(
-        Post.published.filter(published_at__gt=last_seen)
+        NotificationRead.unread(Post.published.filter(published_at__gt=last_seen), request.user, "blog:")
         .only("title", "slug", "published_at")[:6]
     )
     articles = list(
-        Article.objects.published()
+        NotificationRead.unread(Article.objects.published(), request.user, "news:")
         .visible_to(request.user)
         .filter(published_at__gt=last_seen)
         .only("title", "slug", "published_at")[:6]
     )
     items = [
         {
-            "kind": "blog",
+            "kind": "blog", "key": f"blog:{item.pk}",
             "title": item.title,
             "published_at": item.published_at,
             "url": reverse("blog:post_detail", kwargs={"slug": item.slug}),
@@ -63,20 +63,22 @@ def fanous_shell(request):
         for item in posts
     ] + [
         {
-            "kind": "news",
+            "kind": "news", "key": f"news:{item.pk}",
             "title": item.title,
             "published_at": item.published_at,
             "url": reverse("news_module:article_detail", kwargs={"slug": item.slug}),
         }
         for item in articles
     ]
-    items.extend(ticket_notifications(request.user, last_seen, now))
+    items.extend(ticket_notifications(request.user, last_seen, now, limit=None))
     items.sort(key=lambda item: item["published_at"], reverse=True)
 
     events = scheduled_events(request.user, now)
     seen_events = set(request.session.get("fanous_seen_events", []))
     event_items = [event_notification(event) for event in events
                    if parse_datetime(event["starts_at"]) <= now + timedelta(hours=24)]
+    seen_events.update(NotificationRead.objects.filter(user=request.user, key__in=[i["key"] for i in event_items])
+                       .values_list("key", flat=True))
     for item in items:
         item["published_at"] = item["published_at"].isoformat()
         item["unread"] = True
@@ -102,6 +104,7 @@ def fanous_shell(request):
         "fanous_day_greeting": _day_greeting(),
         "fanous_role_title": role_title,
         "fanous_role_message": role_message,
+        "unread_students": {i["student_id"] for i in items if i.get("student_id")},
         "fanous_notifications": items,
         "fanous_unread_count": feed["unread_count"],
         "fanous_has_class": has_class_indicator,

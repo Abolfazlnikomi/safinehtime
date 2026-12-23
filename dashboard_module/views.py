@@ -193,10 +193,12 @@ def mark_content_notifications_read(request):
             seen_at = None
         if seen_at is None or timezone.is_naive(seen_at):
             return JsonResponse({"ok": False}, status=400)
-    seen = request.session.get("fanous_seen_events", [])
-    request.session["fanous_seen_events"] = list(dict.fromkeys(seen + keys))[-200:]
-    request.session["fanous_content_seen_at"] = min(seen_at or timezone.now(), timezone.now()).isoformat()
-    request.session.modified = True
+    from .models import NotificationRead
+    from .context_processors import fanous_shell
+
+    if request.content_type != "application/json":
+        keys = [item["key"] for item in fanous_shell(request)["fanous_notifications"]]
+    NotificationRead.record(request.user, (key for key in keys if not key.startswith("legacy:")))
     return JsonResponse({"ok": True})
 
 

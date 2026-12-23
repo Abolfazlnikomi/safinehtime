@@ -1,0 +1,40 @@
+{% extends 'student_records/layout.html' %}
+{% block content %}
+<div class="record-shell">
+  <div class="record-section-heading"><h1 class="text-xl font-black">ثبت گروهی نمره</h1><a class="record-link" href="{% url 'student_records:list' %}">پرونده‌ها</a></div>
+  <form class="record-card" method="get">
+    <h2>۱. انتخاب گروه دانش‌آموزان</h2>
+    <div class="record-filter-fields">
+      {% for key,label,choices,selected in options %}
+      <div class="record-field"><label for="{{ key }}">{{ label }}</label>
+        <select name="{{ key }}" id="{{ key }}" onchange="this.form.subject.value='';this.form.submit()">
+          <option value="">همه</option>{% for pk,text in choices %}<option value="{{ pk }}" {% if selected == pk %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </div>{% endfor %}
+    </div>
+    <div class="record-field"><label for="subject">۲. انتخاب درس</label>
+      <select name="subject" id="subject"><option value="">درس را انتخاب کنید</option>
+      {% for text in titles %}<option {% if text == title %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    </div>
+    <button class="record-button mt-4">نمایش دانش‌آموزان</button>
+  </form>
+  {% if rows %}
+  <form method="post" class="record-card">{% csrf_token %}
+    <div class="record-field"><label for="id_title">عنوان ارزیابی • {{ title }}</label>{{ form.title }}{{ form.title.errors }}</div>
+    <p class="record-muted">فقط نمره‌های واردشده در همین صفحه ذخیره می‌شوند. برای دانش‌آموز غایب کادر را خالی بگذارید.</p>
+    <div role="alert" class="text-red-600">{{ form.non_field_errors }}</div>
+    {% for student,score in rows %}
+      <div class="flex items-center justify-between gap-3 border-b py-3">
+        <label for="{{ score.id_for_label }}">{{ forloop.counter|add:page.start_index|add:"-1" }}. {{ student.user.get_full_name|default:student.user.username }}
+          <small class="block record-muted">{{ student.user.username }} · {{ student.field.grade.school }} · {{ student.field.grade }} · {{ student.field }}</small>
+        </label>
+        <div class="record-field w-28">{{ score }}{{ score.errors }}</div>
+      </div>
+    {% endfor %}
+    <button class="record-button mt-4">ثبت نمرات از ۲۰</button>
+  </form>
+  <nav class="record-pagination">{% if page.has_previous %}<a href="?{{ query }}&page={{ page.previous_page_number }}">صفحه قبل</a>{% endif %}
+    {% if page.has_next %}<a href="?{{ query }}&page={{ page.next_page_number }}">صفحه بعد</a>{% endif %}</nav>
+  {% elif title %}<p class="record-card">برای این درس و گروه دانش‌آموزی پیدا نشد.</p>{% endif %}
+</div>
+{% endblock %}

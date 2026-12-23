@@ -9,7 +9,8 @@ from .services import can_access_ticket
 
 def ticket_notifications(user, since, now, limit=6):
     """Newest incoming message per ticket, dated when visible to the recipient."""
-    messages = TicketMessage.objects.filter(is_internal=False).exclude(sender=user)
+    from dashboard_module.models import NotificationRead
+    messages = NotificationRead.unread(TicketMessage.objects.filter(is_internal=False).exclude(sender=user), user, "ticket:")
     if user.is_superuser or user.role == UserRole.ADMIN:
         messages = messages.exclude(moderation_status=ModerationStatus.REJECTED)
     elif user.role == UserRole.CONTENT_MODERATOR:
@@ -40,11 +41,13 @@ def ticket_notifications(user, since, now, limit=6):
         seen.add(message.ticket_id)
         items.append({
             "kind": "ticket",
+            "key": f"ticket:{message.pk}",
+            "student_id": message.ticket.student_id if message.sender_id == message.ticket.student.user_id else None,
             "title": f"پیام تازه در تیکت شمارهٔ {message.ticket_id}",
             "description": "مشاهده تیکت",
             "url": reverse("ticketing:detail", args=[message.ticket_id]),
             "published_at": getattr(message, "visible_at", message.created_at),
         })
-        if len(items) >= limit:
+        if limit and len(items) >= limit:
             break
     return items
