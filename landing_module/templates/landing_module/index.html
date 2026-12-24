@@ -1,434 +1,145 @@
 {% extends 'landing_module/base.html' %}
-
-{% block extra_css %}
-    <style>
-        .landing-hero {
-            isolation: isolate;
-            background: radial-gradient(circle at 12% 18%, rgba(47, 143, 173, 0.18), transparent 26rem),
-            radial-gradient(circle at 88% 82%, rgba(214, 168, 79, 0.18), transparent 24rem),
-            linear-gradient(135deg, #f8fbfd 0%, #fff 48%, #f7f8f5 100%);
-        }
-
-        .landing-grid-pattern {
-            background-image: linear-gradient(rgba(18, 48, 74, .045) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(18, 48, 74, .045) 1px, transparent 1px);
-            background-size: 42px 42px;
-            mask-image: linear-gradient(to bottom, #000, transparent 90%);
-        }
-
-        .hero-float {
-            animation: hero-float 5s ease-in-out infinite;
-        }
-
-        .hero-float-delay {
-            animation: hero-float 5s ease-in-out 1.2s infinite;
-        }
-
-        @keyframes hero-float {
-            50% {
-                transform: translateY(-10px);
-            }
-        }
-
-        .reveal-on-scroll {
-            opacity: 1;
-            transform: none;
-        }
-
-        .reveal-on-scroll.is-pending {
-            opacity: 0;
-            transform: translate3d(0, 20px, 0);
-            transition: opacity 700ms cubic-bezier(.22, 1, .36, 1),
-            transform 700ms cubic-bezier(.22, 1, .36, 1);
-            transition-delay: var(--reveal-delay, 0ms);
-            will-change: opacity, transform;
-        }
-
-        .reveal-on-scroll.is-visible {
-            opacity: 1;
-            transform: none;
-            will-change: auto;
-        }
-
-        .landing-card {
-            transition: transform 300ms ease, box-shadow 300ms ease, border-color 300ms ease;
-        }
-
-        .landing-card:hover {
-            transform: translateY(-7px);
-            border-color: rgba(47, 143, 173, .34);
-            box-shadow: 0 22px 55px rgba(18, 48, 74, .12);
-        }
-
-        .hero-shine::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .4) 48%, transparent 60%);
-            transform: translateX(110%);
-            animation: hero-shine 6s ease-in-out infinite;
-            pointer-events: none;
-        }
-
-        @keyframes hero-shine {
-            0%, 60% {
-                transform: translateX(110%);
-            }
-            82%, 100% {
-                transform: translateX(-110%);
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .reveal-on-scroll, .reveal-on-scroll.is-pending {
-                opacity: 1;
-                transform: none;
-                transition: none;
-            }
-
-            .hero-float, .hero-float-delay, .hero-shine::after {
-                animation: none;
-            }
-        }
-    </style>
-{% endblock %}
+{% load static %}
 
 {% block content %}
-    <section class="landing-hero relative overflow-hidden border-b border-slate-200/70">
-        <div class="landing-grid-pattern pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
-        <div class="pointer-events-none absolute -right-24 top-16 -z-10 h-72 w-72 rounded-full bg-school-cyan/10 blur-3xl"
-             aria-hidden="true"></div>
-        <div class="pointer-events-none absolute -left-24 bottom-0 -z-10 h-80 w-80 rounded-full bg-school-gold/10 blur-3xl"
-             aria-hidden="true"></div>
-
-        <div class="page-container grid min-h-[690px] items-center gap-14 py-16 lg:grid-cols-[1.05fr_.95fr] lg:py-24">
-            <div class="reveal-on-scroll order-1 text-right">
-                <div class="mb-7 inline-flex items-center gap-3 rounded-full border border-school-blue/15 bg-white/80 px-4 py-2 text-sm font-bold text-school-navy shadow-card backdrop-blur">
-        <span class="relative flex h-2.5 w-2.5">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-school-green opacity-50"></span>
-          <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-school-green"></span>
-        </span>
-                    سامانه یکپارچه یادگیری فانوس
-                </div>
-
-                <h1 class="max-w-3xl text-4xl font-bold leading-[1.7] text-school-navy sm:text-5xl lg:text-[3.55rem]">
-                    هر روز، یک قدم نزدیک‌تر به
-                    <span class="relative whitespace-nowrap text-school-blue">
-          آینده‌ای روشن‌تر
-          <svg class="absolute -bottom-2 right-0 h-3 w-full text-school-gold/70" viewBox="0 0 220 12" fill="none"
-               aria-hidden="true">
-            <path d="M3 9C56 2 151 1 217 7" stroke="currentColor" stroke-width="5" stroke-linecap="round"></path>
-          </svg>
-        </span>
-                </h1>
-                <p class="mt-7 max-w-2xl text-base leading-9 text-slate-600 sm:text-lg">
-                    آموزش، تمرین، آزمون و پیگیری پیشرفت تحصیلی در یک فضای ساده و منظم؛ همراه دانش‌آموزان پایه پنجم تا
-                    دوازدهم در تمام مسیر یادگیری.
-                </p>
-
-                <div class="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <a href="/dashboard/"
-                       class="focus-ring hero-shine relative inline-flex min-h-14 items-center justify-center gap-3 overflow-hidden rounded-2xl bg-school-navy px-7 py-3.5 font-bold text-white shadow-[0_16px_35px_rgba(18,48,74,.22)] transition duration-300 hover:-translate-y-1 hover:bg-school-blue">
-                        <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
-                        ورود به پنل دانش‌آموزی
-                    </a>
-                    <a href="#grades"
-                       class="focus-ring inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white/80 px-7 py-3.5 font-bold text-school-navy shadow-card backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-school-cyan/40 hover:text-school-blue">
-                        مشاهده مسیرهای آموزشی
-                        <i class="fa-solid fa-arrow-down text-sm" aria-hidden="true"></i>
-                    </a>
-                </div>
-
-                <div class="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm font-medium text-slate-500">
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-school-green"
-                                                                    aria-hidden="true"></i> دسترسی سریع به جزوه‌ها</span>
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-school-green"
-                                                                    aria-hidden="true"></i> آزمون و تکلیف آنلاین</span>
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-school-green"
-                                                                    aria-hidden="true"></i> گزارش پیشرفت</span>
-                </div>
-            </div>
-
-            <div class="reveal-on-scroll relative order-2 mx-auto w-full max-w-[560px]" style="--reveal-delay: 120ms">
-                <div class="hero-float absolute -right-3 top-10 z-20 hidden items-center gap-3 rounded-2xl border border-white/80 bg-white/95 p-3.5 shadow-soft backdrop-blur sm:flex">
-                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-school-green"><i
-                            class="fa-solid fa-chart-line"></i></span>
-                    <div><strong class="block text-sm text-school-navy">روند رو به رشد</strong><span
-                            class="text-xs text-slate-500">پیگیری هوشمند پیشرفت</span></div>
-                </div>
-                <div class="hero-float-delay absolute -left-4 bottom-16 z-20 hidden items-center gap-3 rounded-2xl border border-white/80 bg-white/95 p-3.5 shadow-soft backdrop-blur sm:flex">
-                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-600"><i
-                            class="fa-solid fa-medal"></i></span>
-                    <div><strong class="block text-sm text-school-navy">یادگیری هدفمند</strong><span
-                            class="text-xs text-slate-500">قدم‌به‌قدم تا موفقیت</span></div>
-                </div>
-
-                <div class="relative overflow-hidden rounded-[2.25rem] border border-white/90 bg-school-navy p-3 shadow-[0_30px_80px_rgba(18,48,74,.22)]">
-                    <div class="rounded-[1.8rem] bg-gradient-to-br from-[#1d5d8f] via-[#17486c] to-[#102d45] p-6 sm:p-8">
-                        <div class="flex items-center justify-between border-b border-white/10 pb-5">
-                            <div class="flex items-center gap-3">
-                                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-xl text-white"><i
-                                        class="fa-solid fa-graduation-cap"></i></span>
-                                <div><h2 class="font-bold text-white"></h2>
-                                    <p class="mt-1 text-xs text-blue-100/75"></p></div>
-                            </div>
-                            <span class="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-bold text-emerald-200">فعال</span>
-                        </div>
-                        <div class="mt-6 grid grid-cols-2 gap-3">
-                            <div class="rounded-2xl bg-white/10 p-4 backdrop-blur"><i
-                                    class="fa-solid fa-book-open text-amber-300"></i><strong
-                                    class="mt-4 block text-2xl text-white">300+</strong><span
-                                    class="mt-1 block text-xs text-blue-100/70">محتوای آموزشی</span></div>
-                            <div class="rounded-2xl bg-white/10 p-4 backdrop-blur"><i
-                                    class="fa-solid fa-list-check text-emerald-300"></i><strong
-                                    class="mt-4 block text-2xl text-white">10,000+</strong><span
-                                    class="mt-1 block text-xs text-blue-100/70">دانش آموز فعال</span></div>
-                        </div>
-                        <div class="mt-4 rounded-2xl bg-white p-5 shadow-card">
-                            <div class="flex items-center justify-between"><span
-                                    class="text-sm font-bold text-school-navy">پیشرفت هفتگی</span><span
-                                    class="text-sm font-bold text-school-green">۸۲٪</span></div>
-                            <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                                <div class="h-full w-[82%] rounded-full bg-gradient-to-l from-school-green to-school-cyan"></div>
-                            </div>
-                            <div class="mt-5 grid grid-cols-5 items-end gap-2" aria-hidden="true">
-                                <span class="h-8 rounded-md bg-blue-100"></span><span
-                                    class="h-12 rounded-md bg-blue-200"></span><span
-                                    class="h-10 rounded-md bg-school-cyan/40"></span><span
-                                    class="h-16 rounded-md bg-school-blue/70"></span><span
-                                    class="h-20 rounded-md bg-school-green"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<section class="hero wrap" aria-labelledby="headline">
+    <div class="intro">
+        <div class="badge glass">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M9 4Q10 12 18 13Q10 14 9 22Q8 14 0 13Q8 12 9 4M19 0Q19.5 5 24 5.5Q19.5 6 19 11Q18.5 6 14 5.5Q18.5 5 19 0"/>
+            </svg>
+            سامانه یکپارچه یادگیری فانوس
         </div>
-    </section>
-
-    <section id="grades" class="scroll-mt-24 bg-school-cream py-20 sm:py-24">
-        <div class="page-container">
-            <div class="reveal-on-scroll mx-auto mb-12 max-w-2xl text-center">
-                <span class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-bold text-amber-700"><i
-                        class="fa-solid fa-route"></i> مسیرهای تحصیلی</span>
-                <h2 class="section-heading mt-4">آموزش متناسب با هر مقطع و هر هدف</h2>
-                <p class="section-description mt-3">از تقویت مفاهیم پایه تا آمادگی برای امتحانات نهایی و کنکور، مسیر
-                    یادگیری هر دانش‌آموز روشن و منظم است.</p>
-            </div>
-            <div class="relative mx-auto max-w-5xl">
-                <div class="absolute right-6 top-8 bottom-8 hidden w-1 rounded-full bg-gradient-to-b from-school-gold via-school-cyan to-school-green md:block"></div>
-                <div class="space-y-6">
-                    <article
-                            class="landing-card reveal-on-scroll relative rounded-3xl border border-slate-200 bg-white p-6 shadow-card md:mr-14 md:p-8">
-                        <span class="absolute -right-[3.15rem] top-8 hidden h-8 w-8 items-center justify-center rounded-full border-4 border-school-cream bg-school-gold text-xs text-white md:flex">۱</span>
-                        <div class="flex flex-col gap-5 sm:flex-row sm:items-start"><span
-                                class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-xl text-amber-600"><i
-                                class="fa-solid fa-child-reaching"></i></span>
-                            <div><span class="text-xs font-bold text-amber-600">پایه پنجم و ششم</span>
-                                <h3 class="mt-1 text-xl font-bold text-school-navy">ساختن پایه‌های محکم</h3>
-                                <p class="mt-2 text-sm leading-7 text-slate-500">در این مرحله مفاهیم اصلی را عمیق یاد
-                                    می‌گیریم، مهارت حل مسئله را تقویت می‌کنیم و با مطالعه هدفمند آشنا می‌شویم.</p>
-                                <div class="mt-4 flex flex-wrap gap-2"><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">مفاهیم پایه</span><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">خلاقیت</span><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">حل مسئله</span>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                    <article
-                            class="landing-card reveal-on-scroll relative rounded-3xl border border-slate-200 bg-white p-6 shadow-card md:mr-14 md:p-8"
-                            style="--reveal-delay: 100ms">
-                        <span class="absolute -right-[3.15rem] top-8 hidden h-8 w-8 items-center justify-center rounded-full border-4 border-school-cream bg-school-cyan text-xs text-white md:flex">۲</span>
-                        <div class="flex flex-col gap-5 sm:flex-row sm:items-start"><span
-                                class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-xl text-school-blue"><i
-                                class="fa-solid fa-compass"></i></span>
-                            <div><span class="text-xs font-bold text-school-blue">پایه هفتم تا نهم</span>
-                                <h3 class="mt-1 text-xl font-bold text-school-navy">کشف توانایی و انتخاب مسیر</h3>
-                                <p class="mt-2 text-sm leading-7 text-slate-500">درس‌ها را مفهومی‌تر دنبال می‌کنیم، نقاط
-                                    قوت را می‌شناسیم و برای انتخاب رشته آگاهانه آماده می‌شویم.</p>
-                                <div class="mt-4 flex flex-wrap gap-2"><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">تقویت علوم</span><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">ریاضیات</span><span
-                                        class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">هدایت تحصیلی</span>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                    <article
-                            class="landing-card reveal-on-scroll relative rounded-3xl border border-slate-200 bg-white p-6 shadow-card md:mr-14 md:p-8"
-                            style="--reveal-delay: 200ms">
-                        <span class="absolute -right-[3.15rem] top-8 hidden h-8 w-8 items-center justify-center rounded-full border-4 border-school-cream bg-school-green text-xs text-white md:flex">۳</span>
-                        <div class="flex flex-col gap-5 sm:flex-row sm:items-start"><span
-                                class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-xl text-school-green"><i
-                                class="fa-solid fa-route"></i></span>
-                            <div class="w-full"><span
-                                    class="text-xs font-bold text-school-green">پایه دهم تا دوازدهم</span>
-                                <h3 class="mt-1 text-xl font-bold text-school-navy">تخصص، پشتیبانی و آمادگی آینده</h3>
-                                <p class="mt-2 text-sm leading-7 text-slate-500">برای هر رشته، محتوای تخصصی،
-                                    برنامه‌ریزی، آزمون و همراهی مستمر در مسیر امتحانات نهایی و کنکور ارائه می‌شود.</p>
-                                <div class="mt-5 grid gap-3 sm:grid-cols-3">
-                                    <div class="rounded-2xl bg-emerald-50 p-4"><strong
-                                            class="block text-sm text-school-green">ریاضی و فیزیک</strong><span
-                                            class="mt-1 block text-xs leading-6 text-slate-500">تحلیل مسئله و تست‌زنی</span>
-                                    </div>
-                                    <div class="rounded-2xl bg-blue-50 p-4"><strong
-                                            class="block text-sm text-school-blue">علوم تجربی</strong><span
-                                            class="mt-1 block text-xs leading-6 text-slate-500">زیست شناسی، مفاهیم و مرور</span>
-                                    </div>
-                                    <div class="rounded-2xl bg-violet-50 p-4"><strong
-                                            class="block text-sm text-violet-700">علوم انسانی</strong><span
-                                            class="mt-1 block text-xs leading-6 text-slate-500">تحلیل، حفظ و جمع‌بندی</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-            </div>
+        <h1 id="headline">هر روز، یک قدم نزدیک‌تر<br>
+            به <span>آینده‌ای روشن‌تر<svg viewBox="0 0 300 17" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M3 15Q97 -10 296 9Q302 11 294 13Q143 2 6 17Z" fill="#ffbb36"/>
+            </svg></span>
+        </h1>
+        <p>از پایه پنجم تا دوازدهم، درس‌هایت را مرور کن، آزمون بده و پیشرفتت را قدم‌به‌قدم در فانوس ببین.</p>
+        <div class="actions">
+            <a href="/dashboard/" class="button primary">ورود به پنل دانش‌آموزی <i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+            <a href="#grades" class="button secondary">مسیرهای آموزشی <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
         </div>
-    </section>
-
-    <section id="articles" class="scroll-mt-24 bg-white py-20 sm:py-24">
-        <div class="page-container">
-            <div class="reveal-on-scroll mb-11 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                <div><span class="text-sm font-bold text-school-gold">بانک دانش و پژوهش</span>
-                    <h2 class="section-heading mt-2">تازه‌ترین مطالب آموزشی</h2>
-                    <p class="section-description mt-2">نکته‌ها و راهکارهایی برای مطالعه بهتر و نتیجه‌ای ماندگارتر.</p>
-                </div>
-                <a href="{% url 'blog:post_list' %}"
-                   class="focus-ring inline-flex items-center gap-2 font-bold text-school-blue transition hover:gap-3 hover:text-school-navy">مشاهده
-                    همه مقالات <i class="fa-solid fa-arrow-left"></i></a>
-            </div>
-            <div class="grid gap-6 lg:grid-cols-3">
-                {% for article in articles %}
-                    <article
-                            class="landing-card reveal-on-scroll flex min-h-[330px] flex-col justify-between overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card"
-                            style="--reveal-delay: {% cycle '0ms' '90ms' '180ms' %}">
-                        {% if article.cover or article.image %}<img src="
-                                {% if article.cover %}{{ article.cover.url }}{% else %}{{ article.image.url }}{% endif %}"
-                                                                    alt="{{ article.title }}"
-                                                                    class="h-44 w-full object-cover">{% else %}
-                            <div class="flex h-44 w-full items-center justify-center bg-gradient-to-br from-school-navy to-school-cyan text-4xl text-white">
-                                <i class="fa-solid fa-book-open"></i></div>{% endif %}
-                        <div class="flex flex-1 flex-col justify-between p-7">
-                            <div>
-                                <div class="flex items-center justify-between gap-3"><span
-                                        class="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-school-blue">{{ article.category.name }}</span><span
-                                        class="text-xs text-slate-500"><i
-                                        class="fa-regular fa-calendar ml-1"></i>{{ article.published_at|date:"Y/m/d" }}</span>
-                                </div>
-                                <h3 class="mt-5 text-lg font-bold leading-8 text-school-navy">{{ article.title }}</h3>
-                                <p class="mt-2 line-clamp-2 text-sm leading-7 text-slate-500">{{ article.summary }}</p>
-                            </div>
-                            <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-5 text-xs text-slate-500">
-                                <span><i
-                                        class="fa-regular fa-user ml-1"></i>{{ article.author.get_full_name|default:"" }}</span><a
-                                    href="{% url 'blog:post_detail' article.slug %}" class="font-bold text-school-blue">ادامه
-                                مطلب <i class="fa-solid fa-arrow-left mr-1"></i></a></div>
-                        </div>
-                    </article>
-                {% empty %}
-                    <div class="reveal-on-scroll rounded-3xl border border-slate-200 bg-slate-50 p-8 text-center text-slate-500 lg:col-span-3">
-                        در حال حاضر مقاله‌ای منتشر نشده است.
-                    </div>
-                {% endfor %}
-            </div>
+        <ul class="benefits">
+            <li>دسترسی سریع به جزوه‌ها</li>
+            <li>آزمون و تکلیف آنلاین</li>
+            <li>گزارش پیشرفت</li>
+        </ul>
+    </div>
+    <div class="sky" aria-hidden="true">
+        <div class="school">
+            <img src="{% static 'landing_module/school.webp' %}" alt="" width="1402" height="1122" fetchpriority="high">
         </div>
-    </section>
-
-    <section id="news" class="scroll-mt-24 border-y border-slate-200 bg-slate-50 py-20 sm:py-24">
-        <div class="page-container">
-            <div class="reveal-on-scroll mb-11 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                <div><span class="text-sm font-bold text-amber-600">رویدادها و تقویم آموزشی</span>
-                    <h2 class="section-heading mt-2">اخبار و اطلاعیه‌های مدرسه</h2></div>
-                <a href="/news/"
-                   class="focus-ring inline-flex items-center gap-2 font-bold text-school-blue transition hover:gap-3 hover:text-school-navy">مشاهده
-                    همه اطلاعیه‌ها <i class="fa-solid fa-arrow-left"></i></a>
-            </div>
-            <div class="grid gap-6 md:grid-cols-3">
-                {% for item in news %}
-                    <article
-                            class="landing-card reveal-on-scroll overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card"
-                            style="--reveal-delay: {% cycle '0ms' '90ms' '180ms' %}">
-                        {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.title }}"
-                                                class="h-44 w-full object-cover">{% else %}
-                            <div class="flex h-44 w-full items-center justify-center bg-gradient-to-br from-school-gold to-amber-600 text-4xl text-white">
-                                <i class="fa-solid fa-newspaper"></i></div>{% endif %}
-                        <div class="p-7">
-                            <div class="flex items-center justify-between text-xs font-bold"><span
-                                    class="rounded-full bg-amber-100 px-3 py-1.5 text-amber-800">{{ item.category.name }}</span><span
-                                    class="text-slate-500"><i
-                                    class="fa-regular fa-calendar ml-1"></i>{{ item.published_at|date:"Y/m/d" }}</span>
-                            </div>
-                            <h3 class="mt-5 text-lg font-bold leading-8 text-school-navy">{{ item.title }}</h3>
-                            <p class="mt-3 line-clamp-2 text-sm leading-7 text-slate-500">{{ item.summary }}</p>
-                            <a href="{% url 'news_module:article_detail' item.slug %}"
-                               class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-school-blue">متن کامل
-                                خبر <i class="fa-solid fa-angle-left"></i></a></div>
-                    </article>
-                {% endfor %}
-            </div>
+        <svg class="plane" viewBox="0 0 235 142" fill="none">
+            <defs>
+                <linearGradient id="fold" x1="0" y1="0" x2="1" y2=".8">
+                    <stop stop-color="#b5aaff"/><stop offset="1" stop-color="#7664f3"/>
+                </linearGradient>
+            </defs>
+            <path class="trail" d="M2 130C49 148 130 100 82 81C47 68 56 146 157 53" stroke="#988aec" stroke-width="2" stroke-dasharray="6 7" stroke-linecap="round"/>
+            <path d="M123 31 229 3 178 82 162 55Z" fill="url(#fold)"/>
+            <path d="m123 31 106-28-75 43z" fill="#fff"/>
+            <path d="M154 46 229 3 165 54 155 73Z" fill="#9382e9"/>
+            <path d="m155 73 10-19 10 12Z" fill="#5c4bbe"/>
+            <path d="M165 54 229 3 191 78Z" fill="#f8f9ff"/>
+        </svg>
+        <span class="cloud cloud-one"></span><span class="cloud cloud-two"></span>
+        <span class="glint gold"></span><span class="glint violet"></span><span class="glint blue"></span>
+    </div>
+    <dl class="figures glass">
+        <div>
+            <dt><i class="fa-solid fa-user-graduate" aria-hidden="true"></i>دانش‌آموز فعال</dt>
+            <dd dir="ltr">۱۰٬۰۰۰+</dd>
         </div>
-    </section>
-
-    <section id="faq" class="scroll-mt-24 bg-white py-20 sm:py-24">
-        <div class="page-container max-w-4xl">
-            <div class="reveal-on-scroll mb-12 text-center"><span
-                    class="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-sm font-bold text-school-blue"><i
-                    class="fa-regular fa-circle-question"></i> راهنمای سامانه</span>
-                <h2 class="section-heading mt-4">پرسش‌های متداول دانش‌آموزان و اولیا</h2></div>
-            <div class="space-y-4">
-                {% for faq in faqs %}
-                    <details
-                            class="group reveal-on-scroll rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition open:border-school-cyan/30 open:shadow-soft"
-                            style="--reveal-delay: {% cycle '0ms' '60ms' '120ms' '180ms' %}">
-                        <summary
-                                class="flex cursor-pointer list-none items-center justify-between gap-5 font-bold leading-7 text-school-navy">
-                            <span>{{ faq.question }}</span><span
-                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-school-blue transition group-open:rotate-180 group-open:bg-blue-50"><i
-                                class="fa-solid fa-chevron-down text-xs"></i></span></summary>
-                        <p class="mt-4 border-t border-slate-100 pt-4 text-sm leading-8 text-slate-600">{{ faq.answer }}</p>
-                    </details>
-                {% endfor %}
-            </div>
+        <div>
+            <dt><i class="fa-solid fa-book-open" aria-hidden="true"></i>محتوای آموزشی</dt>
+            <dd dir="ltr">۳۰۰+</dd>
         </div>
-    </section>
-{% endblock %}
+        <div>
+            <dt><i class="fa-solid fa-layer-group" aria-hidden="true"></i>پایه تحصیلی</dt>
+            <dd>۸</dd>
+        </div>
+        <div>
+            <dt><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>رشته تخصصی</dt>
+            <dd>۳</dd>
+        </div>
+    </dl>
+</section>
 
-{% block extra_js %}
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const revealItems = document.querySelectorAll(".reveal-on-scroll");
-            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+<section id="grades" class="block wrap">
+    <div class="heading centered" data-reveal>
+        <span class="eyebrow">مسیرهای تحصیلی</span>
+        <h2>آموزش متناسب با هر مقطع و هر هدف</h2>
+        <p>از تقویت مفاهیم پایه تا آمادگی برای امتحانات نهایی و کنکور</p>
+    </div>
+    <div class="cards">
+        {% for stage in stages %}
+            <article class="stage glass" data-reveal>
+                <div class="stage-art" aria-hidden="true"></div>
+                <span>{% if stage.branches %}دوره دوم متوسطه{% else %}{{ stage.title }}{% endif %}</span>
+                <h3>{% cycle 'پایه پنجم و ششم' 'پایه هفتم تا نهم' 'پایه دهم تا دوازدهم' %}</h3>
+                <p>{{ stage.desc }}</p>
+                <ul>
+                    {% if stage.branches %}
+                        {% for branch in stage.branches %}<li>{{ branch.name|cut:"رشته " }}</li>{% endfor %}
+                    {% elif forloop.first %}
+                        <li>مفاهیم پایه</li><li>خلاقیت</li><li>حل مسئله</li>
+                    {% else %}
+                        <li>علوم</li><li>ریاضیات</li><li>هدایت تحصیلی</li>
+                    {% endif %}
+                </ul>
+            </article>
+        {% endfor %}
+    </div>
+</section>
 
-            if (reduceMotion || !("IntersectionObserver" in window)) {
-                revealItems.forEach(function (item) {
-                    item.classList.add("is-visible");
-                });
-                return;
-            }
+<section id="articles" class="block wrap">
+    <div class="heading" data-reveal>
+        <div>
+            <span class="eyebrow">بانک دانش و پژوهش</span>
+            <h2>تازه‌ترین مطالب آموزشی</h2>
+            <p>نکته‌ها و راهکارهایی برای مطالعه بهتر و نتیجه‌ای ماندگارتر.</p>
+        </div>
+        <a class="more" href="{% url 'blog:post_list' %}">همه مقالات <i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+    </div>
+    <div class="cards">
+        {% for article in articles %}
+            {% url 'blog:post_detail' article.slug as detail %}
+            {% include "landing_module/story.html" with story=article url=detail is_post=True %}
+        {% empty %}
+            <p class="empty glass"><i class="fa-solid fa-book-open" aria-hidden="true"></i>در حال حاضر مقاله‌ای منتشر نشده است.</p>
+        {% endfor %}
+    </div>
+</section>
 
-            const revealObserver = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add("is-visible");
-                        entry.target.classList.remove("is-pending");
-                        revealObserver.unobserve(entry.target);
-                    }
-                });
-            }, {
-                threshold: 0.05,
-                rootMargin: "0px 0px 40px 0px"
-            });
+<section id="news" class="block wrap">
+    <div class="heading" data-reveal>
+        <div>
+            <span class="eyebrow">رویدادها و تقویم آموزشی</span>
+            <h2>اخبار و اطلاعیه‌های مدرسه</h2>
+        </div>
+        <a class="more" href="{% url 'news_module:article_list' %}">همه اطلاعیه‌ها <i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+    </div>
+    <div class="cards">
+        {% for item in news %}
+            {% url 'news_module:article_detail' item.slug as detail %}
+            {% include "landing_module/story.html" with story=item url=detail %}
+        {% empty %}
+            <p class="empty glass"><i class="fa-regular fa-newspaper" aria-hidden="true"></i>در حال حاضر اطلاعیه‌ای منتشر نشده است.</p>
+        {% endfor %}
+    </div>
+</section>
 
-            revealItems.forEach(function (item) {
-                if (item.getBoundingClientRect().top < window.innerHeight) {
-                    item.classList.add("is-visible");
-                } else {
-                    revealObserver.observe(item);
-                    item.classList.add("is-pending");
-                }
-            });
-        });
-    </script>
+<section id="faq" class="block wrap">
+    <div class="heading centered" data-reveal>
+        <span class="eyebrow">راهنمای سامانه</span>
+        <h2>پرسش‌های متداول دانش‌آموزان و اولیا</h2>
+    </div>
+    {% for faq in faqs %}
+        <details class="glass" data-reveal>
+            <summary>{{ faq.question }}<i class="fa-solid fa-plus" aria-hidden="true"></i></summary>
+            <p>{{ faq.answer }}</p>
+        </details>
+    {% endfor %}
+</section>
 {% endblock %}
