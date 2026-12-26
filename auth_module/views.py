@@ -24,7 +24,7 @@ from .forms import (
     UserSpreadsheetForm,
 )
 from .decorators import staff_admin_required
-from .models import Student, UserRole
+from .models import Consultant, Student, UserRole
 from .user_deletion import UserDeletionPlan
 from .user_management import build_user_template_xlsx, import_users, shift_student_grade
 from users_module.models import Access, FieldOfStudy, Grade, Province, School
@@ -173,39 +173,33 @@ def _confirm_user_deletion(request, selection):
 
 @staff_admin_required
 def access_management(request):
-    """Modern, explicit editor for the Access rows configured in the system."""
     if request.method == "POST":
-        user_id = request.POST.get("user_id")
-        target = get_object_or_404(User, pk=user_id)
+        target = get_object_or_404(User, pk=request.POST.get("user_id"))
         if target.is_superuser:
-            messages.warning(request, "دسترسی‌های سوپراِدمین همیشه کامل است و قابل محدودسازی نیست.")
+            messages.warning(request, "دسترسی‌های سوپرادمین همیشه کامل است.")
             return redirect("auth_module:access-management")
         raw_ids = [value for value in request.POST.getlist("access_ids") if value.isascii() and value.isdecimal()]
-        selected = Access.objects.filter(pk__in=raw_ids)
-        target.accesses.set(selected)
+        target.accesses.set(Access.objects.filter(pk__in=raw_ids))
+        if target.role == UserRole.CONSULTANT:
+            Consultant.objects.update_or_create(consultant=target, defaults={
+                "ticket_student_gender": request.POST.get("consultant_ticket_gender") or Consultant.TicketStudentGender.BOTH,
+                "can_answer_psychology": request.POST.get("consultant_can_answer_psychology") == "1",
+            })
         messages.success(request, f"دسترسی‌های «{target.get_full_name() or target.username}» به‌روزرسانی شد.")
         return redirect("auth_module:access-management")
-
-    query = request.GET.get("q", "").strip()
-    role = request.GET.get("role", "").strip()
+    query = request.GET.get("q", "").strip(); role = request.GET.get("role", "").strip()
     users = User.objects.exclude(is_superuser=True).order_by("role", "first_name", "last_name", "username")
     if query:
         users = users.filter(Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(username__icontains=query))
     if role:
         users = users.filter(role=role)
-    users = list(users.prefetch_related("accesses"))
+    users = list(users.prefetch_related("accesses", "scopes"))
     for managed_user in users:
         managed_user.access_id_set = {access.pk for access in managed_user.accesses.all()}
+        managed_user.consultant_scope = next(iter(managed_user.scopes.all()), None)
     accesses = Access.objects.select_related("subject__field__grade__school").order_by("name", "subject__field__grade__school__name", "subject__field__title", "subject__title")
-    return render(request, "auth_module/access_management.html", {
-        "managed_users": users,
-        "accesses": accesses,
-        "roles": UserRole.choices,
-        "access_count": accesses.count(),
-    })
+    return render(request, "auth_module/access_management.html", {"managed_users": users, "accesses": accesses, "roles": UserRole.choices, "access_count": accesses.count()})
 
-
-@staff_admin_required
 def user_bulk_action(request):
     if not (request.user.is_superuser or request.user.role == UserRole.ADMIN):
         raise PermissionDenied
@@ -230,7 +224,7 @@ def user_bulk_action(request):
     else:
         messages.error(request, "عملیات انتخاب‌شده معتبر نیست.")
         return redirect("auth_module:user-management")
-    messages.success(request, f"عملیات برای {affected} کاربر انجام شد.")
+        messages.success(request, f"دسترسی‌های «{target.get_full_name() or target.username}» به‌روزرسانی شد.")
     return redirect("auth_module:user-management")
 
 

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
-from auth_module.models import UserRole
+from auth_module.models import Consultant, UserRole
 from .models import Access, FieldOfStudy, Grade, Province
 from .school_structure import is_general_grade
 
@@ -17,10 +17,21 @@ class UserCreateForm(forms.ModelForm):
     field = forms.ModelChoiceField(label="رشته تحصیلی", queryset=FieldOfStudy.objects.none(), required=False, widget=forms.Select(attrs={"class": INPUT_CLASS}))
     grade = forms.ModelChoiceField(label='پایه تحصیلی', queryset=Grade.objects.none(), required=False, widget=forms.Select(attrs={'class': INPUT_CLASS}))
     province = forms.ModelChoiceField(label="استان تحت مدیریت", queryset=Province.objects.all(), required=False, widget=forms.Select(attrs={"class": INPUT_CLASS}))
+    consultant_ticket_gender = forms.ChoiceField(
+        label="?????? ?????? ???????? ?????",
+        choices=Consultant.TicketStudentGender.choices,
+        required=False,
+        widget=forms.Select(attrs={"class": INPUT_CLASS}),
+    )
+    consultant_can_answer_psychology = forms.BooleanField(
+        label="????? ????????? ?? ???????? ?????????",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"}),
+    )
 
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "username", "phone_number", "gender", "role", "is_active", "accesses", "grade", "field", "province")
+        fields = ("first_name", "last_name", "username", "phone_number", "gender", "role", "is_active", "moderation_student_gender", "accesses", "grade", "field", "province")
         labels = {"first_name": "نام", "last_name": "نام خانوادگی", "username": "نام کاربری", "phone_number": "شماره موبایل", "gender": "جنسیت", "role": "نقش کاربر", "is_active": "کاربر فعال باشد"}
         widgets = {
             "first_name": forms.TextInput(attrs={"class": INPUT_CLASS}),

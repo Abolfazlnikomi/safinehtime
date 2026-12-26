@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import redirect, render
 
-from auth_module.models import ProvinceTrustee, Student, UserRole
+from auth_module.models import Consultant, ProvinceTrustee, Student, UserRole
 from .forms import UserCreateForm
 
 User = get_user_model()
@@ -33,6 +33,14 @@ def user_create(request):
                 Student.objects.create(user=user, field=form.cleaned_data["field"])
             elif user.role == UserRole.PROVINCE_TRUSTEE:
                 ProvinceTrustee.objects.create(user=user, province=form.cleaned_data["province"])
+            elif user.role == UserRole.CONSULTANT:
+                Consultant.objects.update_or_create(
+                    consultant=user,
+                    defaults={
+                        "ticket_student_gender": form.cleaned_data.get("consultant_ticket_gender") or Consultant.TicketStudentGender.BOTH,
+                        "can_answer_psychology": bool(form.cleaned_data.get("consultant_can_answer_psychology")),
+                    },
+                )
         messages.success(request, f"کاربر «{user.get_full_name() or user.username}» با موفقیت ایجاد شد.")
         return redirect("users_module:user_create")
     return render(request, "users_module/user_create.html", {"form": form})

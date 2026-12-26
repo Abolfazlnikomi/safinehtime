@@ -26,10 +26,11 @@
                 <div class="mb-6 flex items-center gap-3"><span class="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600"><i class="fa-solid fa-id-card"></i></span><div><h2 class="font-black text-slate-800">اطلاعات حساب</h2><p class="mt-1 text-xs text-slate-400">مشخصات ورود و نقش کاربر</p></div></div>
                 {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-red-50 p-3 text-xs text-red-600">{{ form.non_field_errors }}</div>{% endif %}
                 <div class="grid gap-4 sm:grid-cols-2">
-                    {% for field in form %}{% if field.name != 'accesses' and field.name != 'field' and field.name != 'province' and field.name != 'is_active' and field.name != 'password' and field.name != 'password_confirm' %}<div>{% include 'users_module/_field.html' with field=field %}</div>{% endif %}{% endfor %}
+                    {% for field in form %}{% if field.name != 'accesses' and field.name != 'field' and field.name != 'province' and field.name != 'is_active' and field.name != 'password' and field.name != 'password_confirm' and field.name != 'consultant_ticket_gender' and field.name != 'consultant_can_answer_psychology' %}<div>{% include 'users_module/_field.html' with field=field %}</div>{% endif %}{% endfor %}
                     <div>{% include 'users_module/_field.html' with field=form.password %}</div><div>{% include 'users_module/_field.html' with field=form.password_confirm %}</div>
                 </div>
                 <div class="mt-5 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3"><div><p class="text-sm font-bold text-slate-700">حساب فعال باشد</p><p class="mt-1 text-[11px] text-slate-400">کاربر بتواند بلافاصله وارد شود</p></div>{{ form.is_active }}</div>
+                <div class="mt-5 grid gap-4 sm:grid-cols-2"><div>{% include 'users_module/_field.html' with field=form.consultant_ticket_gender %}</div><div class="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3">{{ form.consultant_can_answer_psychology }}<label class="text-xs font-bold text-slate-600" for="{{ form.consultant_can_answer_psychology.id_for_label }}">{{ form.consultant_can_answer_psychology.label }}</label></div></div>
                 <div class="mt-5 rounded-2xl border border-amber-100 bg-amber-50/60 p-4 text-xs leading-6 text-amber-800"><i class="fa-solid fa-shield-halved ml-2"></i>رمز عبور به‌صورت امن و هش‌شده ذخیره می‌شود.</div>
             </section>
             <section class="rounded-[2rem] border border-white bg-white/85 p-5 shadow-soft backdrop-blur-xl sm:p-7">
