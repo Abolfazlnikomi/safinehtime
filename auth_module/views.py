@@ -12,7 +12,7 @@ from django.db.models.deletion import ProtectedError, RestrictedError
 from django.http import HttpResponse, QueryDict
 from django.core.paginator import Paginator
 from django.contrib.auth.views import LoginView
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
@@ -27,7 +27,7 @@ from .decorators import staff_admin_required
 from .models import Student, UserRole
 from .user_deletion import UserDeletionPlan
 from .user_management import build_user_template_xlsx, import_users, shift_student_grade
-from users_module.models import FieldOfStudy, Grade, Province, School
+from users_module.models import Access, FieldOfStudy, Grade, Province, School
 
 
 User = get_user_model()
@@ -168,6 +168,40 @@ def _confirm_user_deletion(request, selection):
         "confirmation": signing.dumps({
             "actor_id": request.user.pk, "selection": selection, "fingerprint": plan.fingerprint,
         }, salt=USER_DELETE_SALT, compress=True),
+    })
+
+
+@staff_admin_required
+def access_management(request):
+    """Modern, explicit editor for the Access rows configured in the system."""
+    if request.method == "POST":
+        user_id = request.POST.get("user_id")
+        target = get_object_or_404(User, pk=user_id)
+        if target.is_superuser:
+            messages.warning(request, "دسترسی‌های سوپراِدمین همیشه کامل است و قابل محدودسازی نیست.")
+            return redirect("auth_module:access-management")
+        raw_ids = [value for value in request.POST.getlist("access_ids") if value.isascii() and value.isdecimal()]
+        selected = Access.objects.filter(pk__in=raw_ids)
+        target.accesses.set(selected)
+        messages.success(request, f"دسترسی‌های «{target.get_full_name() or target.username}» به‌روزرسانی شد.")
+        return redirect("auth_module:access-management")
+
+    query = request.GET.get("q", "").strip()
+    role = request.GET.get("role", "").strip()
+    users = User.objects.exclude(is_superuser=True).order_by("role", "first_name", "last_name", "username")
+    if query:
+        users = users.filter(Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(username__icontains=query))
+    if role:
+        users = users.filter(role=role)
+    users = list(users.prefetch_related("accesses"))
+    for managed_user in users:
+        managed_user.access_id_set = {access.pk for access in managed_user.accesses.all()}
+    accesses = Access.objects.select_related("subject__field__grade__school").order_by("name", "subject__field__grade__school__name", "subject__field__title", "subject__title")
+    return render(request, "auth_module/access_management.html", {
+        "managed_users": users,
+        "accesses": accesses,
+        "roles": UserRole.choices,
+        "access_count": accesses.count(),
     })
 
 

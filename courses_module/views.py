@@ -124,7 +124,10 @@ class CourseListView(LoginRequiredMixin, ListView):
 
 
 class MyCoursesView(RoleRequiredMixin, ListView):
-    allowed_roles = (UserRole.STUDENT, UserRole.PROVINCE_TRUSTEE, UserRole.ADMIN)
+    # Consultants use this page for the courses they authored.  The dashboard
+    # already exposes the link to them, so excluding the role here resulted in
+    # a hard 403 before the view could decide what to show.
+    allowed_roles = (UserRole.STUDENT, UserRole.CONSULTANT, UserRole.PROVINCE_TRUSTEE, UserRole.ADMIN)
     allow_superuser = True
     model = Course
     template_name = "courses_module/my_courses.html"
@@ -147,6 +150,11 @@ class MyCoursesView(RoleRequiredMixin, ListView):
                 "author").prefetch_related(
                 "subjects", "allowed_grades", "allowed_fields"
             )
+        if user_role == UserRole.CONSULTANT:
+            return course_cards(
+                Course.objects.filter(author=self.request.user),
+                self.request.user,
+            )
         queryset = courses_for_student(Course.published.filter(enrollments__student=self.request.user), self.request.user)
         return course_cards(queryset, self.request.user)
 
@@ -154,6 +162,7 @@ class MyCoursesView(RoleRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         user_role = getattr(self.request.user, "role", None)
         context["is_trustee_queue"] = user_role == UserRole.PROVINCE_TRUSTEE
+        context["is_consultant_catalog"] = user_role == UserRole.CONSULTANT
         context["is_admin_catalog"] = user_role == UserRole.ADMIN or self.request.user.is_superuser
         if context["is_admin_catalog"]:
             context.update(location_options(self.request))

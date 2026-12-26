@@ -6,7 +6,7 @@ from .views import (
     forgot_password_request,
     set_new_password,
     verify_password_reset_otp,
-    user_management, user_import, user_template, user_bulk_action,
+    user_management, user_import, user_template, user_bulk_action, access_management,
 )
 
 
@@ -18,6 +18,7 @@ urlpatterns = [
     path("users/import/", user_import, name="user-import"),
     path("users/template/", user_template, name="user-template"),
     path("users/bulk/", user_bulk_action, name="user-bulk"),
+    path("users/access/", access_management, name="access-management"),
     path(
         "login/",
         UserLoginView.as_view(),

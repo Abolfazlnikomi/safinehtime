@@ -173,6 +173,11 @@
                     <span class="sidebar-icon text-blue-600 bg-blue-50"><i class="fa-solid fa-users-gear"></i></span>
                     <span>مدیریت کاربران</span>
                 </a>
+<a href="{% url 'auth_module:access-management' %}"
+                   class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold {% if '/users/access/' in request.path %}active{% else %}text-slate-600{% endif %}" title="بخش دسترسی کاربران">
+                    <span class="sidebar-icon text-indigo-600 bg-indigo-50"><i class="fa-solid fa-shield-keyhole"></i></span>
+                    <span>دسترسی کاربران</span>
+                </a>
 <a href="{% url 'auth_module:user-management' %}#member-import"
                    class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600" title="ورود اعضا">
                     <span class="sidebar-icon text-emerald-600 bg-emerald-50"><i class="fa-solid fa-file-import"></i></span>

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}بخش دسترسی کاربران{% endblock %}
+{% block breadcrumb %}دسترسی کاربران{% endblock %}
+{% block content %}
+<style>
+  .access-shell{background:radial-gradient(circle at 12% 0%,rgba(99,102,241,.16),transparent 34%),radial-gradient(circle at 90% 8%,rgba(14,165,233,.14),transparent 30%)}
+  .access-card{animation:access-in .55s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes access-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+  .access-check:checked+span{border-color:#6366f1;background:linear-gradient(135deg,#eef2ff,#e0e7ff);color:#3730a3;box-shadow:0 8px 22px rgba(79,70,229,.12)}
+</style>
+<div class="access-shell mx-auto max-w-[1500px] space-y-6 rounded-[2rem] p-1">
+  <section class="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white/65 p-6 shadow-xl shadow-indigo-100/40 backdrop-blur-2xl sm:p-8">
+    <div class="absolute -left-16 -top-20 h-48 w-48 rounded-full bg-indigo-300/20 blur-3xl"></div>
+    <div class="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+      <div><span class="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-[10px] font-black text-indigo-600"><i class="fa-solid fa-shield-halved"></i>کنترل دسترسی</span><h1 class="mt-4 text-2xl font-black text-slate-800 sm:text-3xl">بخش دسترسی کاربران</h1><p class="mt-2 max-w-2xl text-xs leading-6 text-slate-500">مجوزها را از فهرست واقعی دسترسی‌های تعریف‌شده در سامانه انتخاب کنید و سطح هر همکار را در چند ثانیه تنظیم کنید.</p></div>
+      <div class="grid grid-cols-2 gap-3 text-center"><div class="rounded-2xl border border-white/80 bg-white/70 px-5 py-3"><b class="block text-xl font-black text-indigo-600">{{ managed_users|length }}</b><small class="text-[10px] text-slate-400">کاربر قابل مدیریت</small></div><div class="rounded-2xl border border-white/80 bg-white/70 px-5 py-3"><b class="block text-xl font-black text-cyan-600">{{ access_count }}</b><small class="text-[10px] text-slate-400">مجوز تعریف‌شده</small></div></div>
+    </div>
+  </section>
+
+  <form method="get" class="rounded-3xl border border-white/70 bg-white/60 p-4 shadow-lg shadow-slate-200/30 backdrop-blur-xl"><div class="grid gap-3 md:grid-cols-[1fr_220px_auto]"><div class="relative"><i class="fa-solid fa-magnifying-glass absolute right-4 top-3.5 text-slate-300"></i><input name="q" value="{{ request.GET.q }}" placeholder="نام یا نام کاربری..." class="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-3 pr-11 pl-4 text-xs outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"></div><select name="role" class="rounded-2xl border border-slate-200/80 bg-white/80 px-3 text-xs outline-none focus:border-indigo-400"> <option value="">همه نقش‌ها</option>{% for value,label in roles %}<option value="{{ value }}" {% if request.GET.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="rounded-2xl bg-slate-900 px-6 py-3 text-xs font-black text-white shadow-lg shadow-slate-300/40 transition hover:-translate-y-0.5">فیلتر کاربران</button></div></form>
+
+  <section class="grid gap-5 xl:grid-cols-2">
+    {% for managed_user in managed_users %}
+    <article class="access-card overflow-hidden rounded-[2rem] border border-white/80 bg-white/70 shadow-xl shadow-slate-200/40 backdrop-blur-xl" style="animation-delay:{{ forloop.counter0 }}50ms">
+      <form method="post">{% csrf_token %}<input type="hidden" name="user_id" value="{{ managed_user.pk }}">
+        <header class="flex items-center justify-between gap-3 border-b border-slate-100/80 bg-gradient-to-l from-indigo-50/70 to-white/50 px-5 py-4"><div class="flex min-w-0 items-center gap-3"><div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-400 text-white shadow-lg shadow-indigo-200/60"><i class="fa-solid {% if managed_user.role == 'CONSULTANT' %}fa-user-tie{% elif managed_user.role == 'PROVINCE_TRUSTEE' %}fa-shield-halved{% elif managed_user.role == 'CONTENT_MODERATOR' %}fa-pen-ruler{% else %}fa-user-gear{% endif %}"></i></div><div class="min-w-0"><h2 class="truncate text-sm font-black text-slate-800">{{ managed_user.get_full_name|default:managed_user.username }}</h2><p class="mt-1 truncate text-[10px] text-slate-400">@{{ managed_user.username }} · {{ managed_user.get_role_display }}</p></div></div><button class="rounded-xl bg-indigo-600 px-3 py-2 text-[10px] font-black text-white transition hover:bg-indigo-700"><i class="fa-solid fa-check ml-1"></i>ذخیره</button></header>
+        <div class="grid max-h-[370px] gap-2 overflow-y-auto p-4 sm:grid-cols-2">{% for access in accesses %}<label class="cursor-pointer"><input class="access-check peer sr-only" type="checkbox" name="access_ids" value="{{ access.pk }}" {% if access.pk in managed_user.access_id_set %}checked{% endif %}><span class="block rounded-2xl border border-slate-200/80 bg-white/60 px-3 py-2.5 text-[10px] font-bold text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50/50"><i class="fa-solid fa-key ml-1 text-indigo-400"></i>{{ access.get_name_display }}{% if access.subject %}<small class="mt-1 block truncate text-[9px] font-normal text-slate-400">{{ access.subject.field.grade.school.name }} · {{ access.subject.title }}</small>{% else %}<small class="mt-1 block text-[9px] font-normal text-slate-400">دسترسی عمومی</small>{% endif %}</span></label>{% empty %}<p class="col-span-full rounded-2xl bg-amber-50 p-4 text-center text-xs text-amber-700">هنوز هیچ دسترسی‌ای در سامانه تعریف نشده است.</p>{% endfor %}</div>
+      </form>
+    </article>
+    {% empty %}<div class="col-span-full rounded-3xl border border-dashed border-slate-200 bg-white/70 p-12 text-center text-xs text-slate-500">کاربری برای مدیریت پیدا نشد.</div>{% endfor %}
+  </section>
+</div>
+{% endblock %}
